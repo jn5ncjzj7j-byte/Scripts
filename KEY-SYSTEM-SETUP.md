@@ -197,7 +197,7 @@ This remains a test account system, not production-grade account security. Brows
 
 ## Running MISG Hub with key verification
 
-The public entry point is `1/1.lua`. Key verification is built into this file, so running the hub directly without a key is rejected before the map manager starts.
+The public entry point is `1/1.lua`. Key verification and the map-manager routing table are integrated into this file, so running the hub entry point directly without a key is rejected before a game script starts. The old `1/map.lua` path is now a guard stub.
 
 Set the key before executing the entry point:
 

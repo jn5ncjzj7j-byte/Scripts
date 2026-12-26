@@ -27,38 +27,50 @@ local function getProtectedParent()
 end
 
 local parent = getProtectedParent()
-local existingGui = parent:FindFirstChild(CONFIG.GuiName)
+local markerName = "Misg_Hub_LoadState"
+local existingMarker = parent:FindFirstChild(markerName)
 
-if existingGui then
-    local existingTerminal = existingGui:FindFirstChild("TerminalOutput", true)
+if existingMarker then
+    local noticeGui = create("ScreenGui", {
+        Name = "Misg_Hub_DuplicateNotice",
+        IgnoreGuiInset = true,
+        ResetOnSpawn = false,
+        DisplayOrder = 1000000,
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        Parent = parent,
+    })
 
-    if existingTerminal and existingTerminal:IsA("TextLabel") then
-        local previousText = existingTerminal.Text
-        existingTerminal.Text = previousText .. (previousText == "" and "" or "\\n") .. '<font color="rgb(100,230,130)">[VALID]</font> <font color="rgb(225,225,225)">MISG Hub is already loaded. Duplicate launch cancelled.</font>'
-        task.wait(2)
-        if existingTerminal.Parent then
-            existingTerminal.Text = previousText
-        end
-    else
-        local notice = create("TextLabel", {
-            Name = "AlreadyLoadedNotice",
-            Position = UDim2.fromOffset(14, 14),
-            Size = UDim2.new(1, -28, 0, 28),
-            BackgroundTransparency = 1,
-            Text = "[VALID] MISG Hub is already loaded. Duplicate launch cancelled.",
-            TextColor3 = Color3.fromRGB(100, 230, 130),
-            TextSize = 14,
-            Font = Enum.Font.Code,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            ZIndex = 999999,
-            Parent = existingGui,
-        })
-        task.wait(2)
-        notice:Destroy()
-    end
+    local noticeScreen = create("Frame", {
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BorderSizePixel = 0,
+        Parent = noticeGui,
+    })
 
+    create("TextLabel", {
+        Position = UDim2.fromOffset(14, 14),
+        Size = UDim2.new(1, -28, 0, 56),
+        BackgroundTransparency = 1,
+        Text = existingMarker.Value == "LOADED" and "[VALID] MISG Hub is already loaded. Duplicate launch cancelled." or "[WARNING] MISG Hub is already starting. Duplicate launch cancelled.",
+        TextColor3 = existingMarker.Value == "LOADED" and Color3.fromRGB(100, 230, 130) or Color3.fromRGB(255, 210, 80),
+        TextSize = 14,
+        Font = Enum.Font.Code,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextWrapped = true,
+        Parent = noticeScreen,
+    })
+
+    task.wait(2)
+    noticeGui:Destroy()
     return
 end
+
+local loadMarker = create("StringValue", {
+    Name = markerName,
+    Value = "LOADING",
+    Parent = parent,
+})
 
 local gui = create("ScreenGui", {
     Name = CONFIG.GuiName,
@@ -228,6 +240,9 @@ task.wait(0.35)
 gui:Destroy()
 
 local ok, err = pcall(loadMap)
-if not ok then
+if ok then
+    loadMarker.Value = "LOADED"
+else
+    loadMarker:Destroy()
     warn("MISG Loader Error: " .. tostring(err))
 end

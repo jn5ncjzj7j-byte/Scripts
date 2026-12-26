@@ -1,4 +1,6 @@
 const SHEET_NAME = "MISG Key Registry";
+const USERS_SHEET_NAME = "MISG Users";
+const USERS_HEADERS = ["Username", "Password Hash", "Salt", "Created At", "Status"];
 const HEADERS = ["Key", "HWID", "Status", "Owner", "Created At", "Expires At", "Notes", "Activated At"];
 const PLANS = [
   { id: "basic", name: "Basic", months: 1, description: "ทดลองใช้งาน 1 เดือน" },
@@ -24,13 +26,28 @@ function setupKeySheet() {
     });
   }
   sheet.setFrozenRows(1);
-  return "MISG Key Registry is ready.";
+  let users = spreadsheet.getSheetByName(USERS_SHEET_NAME);
+  if (!users) users = spreadsheet.insertSheet(USERS_SHEET_NAME);
+  const userLastColumn = Math.max(users.getLastColumn(), 1);
+  const userCurrent = users.getRange(1, 1, 1, userLastColumn).getValues()[0].map(value => String(value).trim());
+  if (!userCurrent.some(Boolean)) {
+    users.getRange(1, 1, 1, USERS_HEADERS.length).setValues([USERS_HEADERS]);
+  } else {
+    USERS_HEADERS.forEach(header => {
+      if (!userCurrent.includes(header)) {
+        users.getRange(1, users.getLastColumn() + 1).setValue(header);
+        userCurrent.push(header);
+      }
+    });
+  }
+  users.setFrozenRows(1);
+  return "MISG Key Registry and MISG Users are ready.";
 }
 
 function doGet(e) {
   const action = e && e.parameter ? String(e.parameter.action || "") : "";
   if (action === "plans") return output({ ok: true, plans: PLANS });
-  return output({ ok: true, service: "MISG Key API", actions: ["plans", "buy", "validate", "resetHwid"] });
+  return output({ ok: true, service: "MISG Key API", actions: ["plans", "buy", "validate", "resetHwid", "register", "login"] });
 }
 
 function doPost(e) {
@@ -44,6 +61,8 @@ function doPost(e) {
   if (action === "buy") return buyKey(body);
   if (action === "validate") return validateKey(body);
   if (action === "resetHwid") return resetHwid(body);
+  if (action === "register") return registerUser(body);
+  if (action === "login") return loginUser(body);
   return output({ ok: false, error: "Unknown action." });
 }
 
@@ -149,6 +168,81 @@ function resetHwid(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function registerUser(body) {
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  const confirmPassword = String(body.confirmPassword || "");
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return output({ ok: false, error: "Username must be 3–20 characters using letters, numbers, or underscores." });
+  if (password.length < 10 || password.length > 128) return output({ ok: false, error: "Password must be 10–128 characters." });
+  if (password !== confirmPassword) return output({ ok: false, error: "Passwords do not match." });
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const sheet = getUsersSheet();
+    const headers = getUserHeaders(sheet);
+    if (findRow(sheet, headers.Username, username.toLowerCase())) return output({ ok: false, error: "That username is already registered." });
+    const salt = Utilities.getUuid() + Utilities.getUuid();
+    const hash = hashPassword(password, salt);
+    const row = new Array(sheet.getLastColumn()).fill("");
+    row[headers.Username - 1] = username;
+    row[headers["Password Hash"] - 1] = hash;
+    row[headers.Salt - 1] = salt;
+    row[headers["Created At"] - 1] = new Date();
+    row[headers.Status - 1] = "ACTIVE";
+    sheet.appendRow(row);
+    return output({ ok: true, message: "Account created. You can now log in.", username: username });
+  } catch (error) {
+    return output({ ok: false, error: error.message || "Could not create account." });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function loginUser(body) {
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  if (!username || !password) return output({ ok: false, error: "Enter your username and password." });
+  const sheet = getUsersSheet();
+  const headers = getUserHeaders(sheet);
+  const rowNumber = findRow(sheet, headers.Username, username.toLowerCase());
+  if (!rowNumber) return output({ ok: false, error: "Incorrect username or password." });
+  const row = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
+  if (String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return output({ ok: false, error: "This account is disabled." });
+  const valid = hashPassword(password, String(row[headers.Salt - 1] || "")) === String(row[headers["Password Hash"] - 1] || "");
+  if (!valid) return output({ ok: false, error: "Incorrect username or password." });
+  return output({ ok: true, message: "Login successful.", username: String(row[headers.Username - 1]) });
+}
+
+function getUsersSheet() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!spreadsheet) throw new Error("No spreadsheet is linked.");
+  const sheet = spreadsheet.getSheetByName(USERS_SHEET_NAME);
+  if (!sheet) throw new Error("Run setupKeySheet() again to create the MISG Users sheet.");
+  return sheet;
+}
+
+function getUserHeaders(sheet) {
+  const values = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const map = {};
+  values.forEach((value, index) => {
+    const name = String(value).trim();
+    if (name) map[name] = index + 1;
+  });
+  USERS_HEADERS.forEach(name => {
+    if (!map[name]) throw new Error("Missing user column: " + name + ". Run setupKeySheet() again.");
+  });
+  return map;
+}
+
+function hashPassword(password, salt) {
+  let value = salt + password;
+  for (let i = 0; i < 12000; i++) {
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
+    value = digest.map(byte => ("0" + ((byte + 256) % 256).toString(16)).slice(-2)).join("");
+  }
+  return value;
 }
 
 function getKeySheet() {

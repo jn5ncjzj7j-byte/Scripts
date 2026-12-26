@@ -75,7 +75,6 @@ async function restoreSession(){
     setLoggedIn(data.username);
     historyPage=1;
     showPage("buy");
-    loadHistory();
     return true;
   }catch(error){
     localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -137,7 +136,6 @@ async function buy(plan,button){
     resultEl.classList.add("show");
     resultEl.scrollIntoView({behavior:"smooth",block:"center"});
     historyPage=1;
-    loadHistory();
   }catch(error){errorEl.textContent=error.message}
   finally{button.disabled=false;button.textContent="Buy test key"}
 }
@@ -177,8 +175,6 @@ document.getElementById("loginForm").addEventListener("submit",async(event)=>{
     message.textContent="Welcome, "+data.username+". Login successful.";
     document.getElementById("history").style.display="block";
     document.getElementById("loginPassword").value="";
-    showPage("buy");
-    loadHistory();
     showPage("buy");
   }catch(error){message.className="error";message.textContent=error.message}
 });

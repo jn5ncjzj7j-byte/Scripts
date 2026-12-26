@@ -318,9 +318,10 @@ function getPurchaseHistory(body) {
 }
 
 function getUsersSheet() {
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  if (!spreadsheet) throw new Error("No spreadsheet is linked.");
-  return ensureSheet(spreadsheet, USERS_SHEET_NAME, USERS_HEADERS);
+  const spreadsheet = getSpreadsheet();
+  const sheet = spreadsheet.getSheetByName(USERS_SHEET_NAME);
+  if (!sheet) throw new Error("MISG Users sheet is missing. Run setupKeySheet() once.");
+  return sheet;
 }
 
 function getUserHeaders(sheet) {
@@ -354,9 +355,10 @@ function hashPasswordV2(password, salt) {
 }
 
 function getKeySheet() {
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  if (!spreadsheet) throw new Error("No spreadsheet is linked. Open this script from your key spreadsheet.");
-  return ensureSheet(spreadsheet, SHEET_NAME, HEADERS);
+  const spreadsheet = getSpreadsheet();
+  const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error("MISG Key Registry sheet is missing. Run setupKeySheet() once.");
+  return sheet;
 }
 
 function getHeaders(sheet) {

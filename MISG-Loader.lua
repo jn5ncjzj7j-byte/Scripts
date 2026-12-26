@@ -33,14 +33,18 @@ if type(httpRequest) ~= "function" then
 end
 
 local deviceHwid = nil
-local hwidFunctions = {gethwid, get_hwid}
+local hwidFunctions = {}
+if type(gethwid) == "function" then
+    table.insert(hwidFunctions, gethwid)
+end
+if type(get_hwid) == "function" then
+    table.insert(hwidFunctions, get_hwid)
+end
 for _, getHwid in ipairs(hwidFunctions) do
-    if type(getHwid) == "function" then
-        local hwidOk, value = pcall(getHwid)
-        if hwidOk and value ~= nil and tostring(value) ~= "" then
-            deviceHwid = tostring(value)
-            break
-        end
+    local hwidOk, value = pcall(getHwid)
+    if hwidOk and value ~= nil and tostring(value) ~= "" then
+        deviceHwid = tostring(value)
+        break
     end
 end
 

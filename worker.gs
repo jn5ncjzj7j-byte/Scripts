@@ -1,6 +1,6 @@
 const SHEET_NAME = "MISG Key Registry";
 const USERS_SHEET_NAME = "MISG Users";
-const USERS_HEADERS = ["Username", "Password Hash", "Salt", "Created At", "Status"];
+const USERS_HEADERS = ["Username", "Password Hash", "Salt", "Created At", "Status", "Session Token", "Session Expires At"];
 const HEADERS = ["Key", "HWID", "Status", "Owner", "Created At", "Expires At", "Notes", "Activated At"];
 const PLANS = [
   { id: "basic", name: "Basic", months: 1, description: "ทดลองใช้งาน 1 เดือน" },
@@ -63,10 +63,13 @@ function doPost(e) {
   if (action === "resetHwid") return resetHwid(body);
   if (action === "register") return registerUser(body);
   if (action === "login") return loginUser(body);
+  if (action === "history") return getPurchaseHistory(body);
   return output({ ok: false, error: "Unknown action." });
 }
 
 function buyKey(body) {
+  const account = getSessionAccount(body.sessionToken);
+  if (!account) return output({ ok: false, error: "Please log in again before buying a key." });
   const plan = PLANS.find(item => item.id === String(body.planId || ""));
   if (!plan) return output({ ok: false, error: "Unknown plan." });
   const lock = LockService.getScriptLock();
@@ -79,11 +82,11 @@ function buyKey(body) {
     const row = new Array(sheet.getLastColumn()).fill("");
     row[headers.Key - 1] = key;
     row[headers.Status - 1] = "ACTIVE";
-    row[headers.Owner - 1] = String(body.owner || "TEST STORE");
+    row[headers.Owner - 1] = account.username;
     row[headers["Created At"] - 1] = new Date();
     row[headers.Notes - 1] = "Plan: " + plan.name + "; Duration: " + plan.months + " month(s); test mode";
     sheet.appendRow(row);
-    return output({ ok: true, key: key, plan: plan, message: "Test key generated. No payment was taken." });
+    return output({ ok: true, key: key, plan: plan, owner: account.username, message: "Test key generated. No payment was taken." });
   } catch (error) {
     return output({ ok: false, error: error.message || "Could not create key." });
   } finally {
@@ -182,7 +185,7 @@ function registerUser(body) {
     lock.waitLock(10000);
     const sheet = getUsersSheet();
     const headers = getUserHeaders(sheet);
-    if (findRow(sheet, headers.Username, username.toLowerCase())) return output({ ok: false, error: "That username is already registered." });
+    if (findUsernameRow(sheet, headers.Username, username)) return output({ ok: false, error: "That username is already registered." });
     const salt = Utilities.getUuid() + Utilities.getUuid();
     const hash = hashPassword(password, salt);
     const row = new Array(sheet.getLastColumn()).fill("");
@@ -204,15 +207,90 @@ function loginUser(body) {
   const username = String(body.username || "").trim();
   const password = String(body.password || "");
   if (!username || !password) return output({ ok: false, error: "Enter your username and password." });
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const sheet = getUsersSheet();
+    const headers = getUserHeaders(sheet);
+    const rowNumber = findUsernameRow(sheet, headers.Username, username);
+    if (!rowNumber) return output({ ok: false, error: "Incorrect username or password." });
+    const row = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
+    if (String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return output({ ok: false, error: "This account is disabled." });
+    const valid = hashPassword(password, String(row[headers.Salt - 1] || "")) === String(row[headers["Password Hash"] - 1] || "");
+    if (!valid) return output({ ok: false, error: "Incorrect username or password." });
+    const token = Utilities.getUuid() + Utilities.getUuid();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    sheet.getRange(rowNumber, headers["Session Token"]).setValue(token);
+    sheet.getRange(rowNumber, headers["Session Expires At"]).setValue(expiresAt);
+    return output({ ok: true, message: "Login successful.", username: String(row[headers.Username - 1]), sessionToken: token, sessionExpiresAt: expiresAt.toISOString() });
+  } catch (error) {
+    return output({ ok: false, error: error.message || "Login failed." });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function findUsernameRow(sheet, column, username) {
+  if (sheet.getLastRow() < 2) return 0;
+  const values = sheet.getRange(2, column, sheet.getLastRow() - 1, 1).getValues();
+  const target = String(username).trim().toLowerCase();
+  const index = values.findIndex(row => String(row[0] || "").trim().toLowerCase() === target);
+  return index < 0 ? 0 : index + 2;
+}
+
+function getSessionAccount(token) {
+  const value = String(token || "").trim();
+  if (!value) return null;
   const sheet = getUsersSheet();
   const headers = getUserHeaders(sheet);
-  const rowNumber = findRow(sheet, headers.Username, username.toLowerCase());
-  if (!rowNumber) return output({ ok: false, error: "Incorrect username or password." });
-  const row = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
-  if (String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return output({ ok: false, error: "This account is disabled." });
-  const valid = hashPassword(password, String(row[headers.Salt - 1] || "")) === String(row[headers["Password Hash"] - 1] || "");
-  if (!valid) return output({ ok: false, error: "Incorrect username or password." });
-  return output({ ok: true, message: "Login successful.", username: String(row[headers.Username - 1]) });
+  if (sheet.getLastRow() < 2) return null;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  const now = Date.now();
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (String(row[headers["Session Token"] - 1] || "") !== value) continue;
+    const expiry = new Date(row[headers["Session Expires At"] - 1]).getTime();
+    if (!expiry || now >= expiry || String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return null;
+    return { username: String(row[headers.Username - 1]) };
+  }
+  return null;
+}
+
+function getPurchaseHistory(body) {
+  const account = getSessionAccount(body.sessionToken);
+  if (!account) return output({ ok: false, error: "Please log in again to view purchase history." });
+  const pageSize = 5;
+  const page = Math.max(1, Math.floor(Number(body.page) || 1));
+  const sheet = getKeySheet();
+  const headers = getHeaders(sheet);
+  const items = [];
+  if (sheet.getLastRow() >= 2) {
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (String(row[headers.Owner - 1] || "").trim().toLowerCase() !== account.username.toLowerCase()) continue;
+      const notes = String(row[headers.Notes - 1] || "");
+      const planName = notes.match(/Plan:\\s*([^;]+)/i)?.[1] || "Key";
+      items.push({
+        key: String(row[headers.Key - 1] || ""),
+        status: String(row[headers.Status - 1] || ""),
+        plan: planName,
+        createdAt: row[headers["Created At"] - 1] ? new Date(row[headers["Created At"] - 1]).toISOString() : "",
+        expiresAt: row[headers["Expires At"] - 1] ? new Date(row[headers["Expires At"] - 1]).toISOString() : ""
+      });
+    }
+  }
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  return output({
+    ok: true,
+    username: account.username,
+    page: currentPage,
+    pageSize: pageSize,
+    totalItems: items.length,
+    totalPages: totalPages,
+    items: items.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  });
 }
 
 function getUsersSheet() {

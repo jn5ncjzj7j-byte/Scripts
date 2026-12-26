@@ -32,8 +32,8 @@ const plansEl = document.getElementById("plans");
 const errorEl = document.getElementById("error");
 const resultEl = document.getElementById("result");
 async function loadPlans(){
-  if(!api || api.includes("YOUR-WORKER-NAME")) throw new Error("Set apiBaseUrl in store/config.js after deploying the Worker.");
-  const response = await fetch(api + "/api/plans");
+  if(!api || api.includes("YOUR_DEPLOYMENT_ID")) throw new Error("Set the Google Apps Script Web App URL in store/config.js.");
+  const response = await fetch(api + "?action=plans");
   const data = await response.json();
   if(!response.ok || !data.ok) throw new Error(data.error || "Could not load plans.");
   plansEl.innerHTML = "";
@@ -54,7 +54,7 @@ async function buy(plan,button){
   button.disabled = true;
   button.textContent = "Generating...";
   try{
-    const response = await fetch(api + "/api/buy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({planId:plan.id})});
+    const response = await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"buy",planId:plan.id})});
     const data = await response.json();
     if(!response.ok || !data.ok) throw new Error(data.error || "Could not generate key.");
     document.getElementById("planName").textContent = data.plan.name + " · " + data.plan.months + " month(s) · test purchase";

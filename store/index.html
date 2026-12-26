@@ -16,7 +16,7 @@ button{border:0;border-radius:10px;background:var(--accent);color:#101010;font-w
 </style>
 </head>
 <body>
-<header><div class="brand">MISG<span>.</span></div><nav class="nav" aria-label="Main navigation"><button type="button" data-page="login" class="active">Login</button><button type="button" data-page="signup">Sign up</button><button type="button" data-page="buy">Buy</button><button type="button" data-page="history">History</button><button type="button" data-page="reset">Reset HWID</button></nav><div class="status">KEY STORE · TEST MODE</div></header>
+<header><div class="brand">MISG<span>.</span></div><nav class="nav" aria-label="Main navigation"><button type="button" data-page="login" class="authNav active">Login</button><button type="button" data-page="signup" class="authNav">Sign up</button><button type="button" data-page="buy">Buy</button><button type="button" data-page="history">History</button><button type="button" data-page="reset">Reset HWID</button></nav><div style="display:flex;align-items:center;gap:10px"><span class="status" id="accountStatus">KEY STORE · TEST MODE</span><button type="button" id="logoutButton" style="display:none;background:#252525;color:#eee;border:1px solid #444;padding:9px 12px">Log out</button></div></header>
 <main>
 <section class="page active" id="loginPage"><section class="panel" id="accounts"><h2>Welcome back</h2><p class="muted">Log in to manage your MISG keys.</p><form class="accountForm" id="loginForm"><input class="field" id="loginUsername" placeholder="Username" autocomplete="username" required><input class="field" id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required><button type="submit">Log in</button><p id="loginMessage" class="muted"></p></form><p class="muted">Do not have an account? <a href="#" id="openSignup" style="color:var(--accent)">Create one</a></p></section></section>
 <section class="page" id="signupPage"><section class="panel"><h2>Create your account</h2><p class="muted">Choose a username and a password with at least 10 characters.</p><form class="accountForm" id="registerForm"><input class="field" id="registerUsername" placeholder="Username" minlength="3" maxlength="20" autocomplete="username" required><input class="field" id="registerPassword" type="password" placeholder="Password (10+ characters)" minlength="10" maxlength="128" autocomplete="new-password" required><input class="field" id="confirmPassword" type="password" placeholder="Confirm password" minlength="10" maxlength="128" autocomplete="new-password" required><button type="submit">Create account</button><p id="registerMessage" class="muted"></p></form><p class="muted">Already have an account? <a href="#" id="openLogin" style="color:var(--accent)">Log in</a></p></section></section>
@@ -39,8 +39,44 @@ const plansEl = document.getElementById("plans");
 const errorEl = document.getElementById("error");
 const resultEl = document.getElementById("result");
 let sessionToken = "";
+let accountUsername = "";
+const SESSION_STORAGE_KEY = "misg_store_session_v1";
 let historyPage = 1;
 let currentPage = "login";
+function setLoggedIn(username){
+  accountUsername=username||"";
+  document.querySelectorAll(".authNav").forEach(button=>button.style.display=accountUsername?"none":"");
+  document.getElementById("logoutButton").style.display=accountUsername?"inline-block":"none";
+  document.getElementById("accountStatus").textContent=accountUsername?"LOGGED IN · "+accountUsername:"KEY STORE · TEST MODE";
+  document.getElementById("history").style.display=accountUsername?"block":"none";
+}
+function clearSession(){
+  sessionToken="";
+  accountUsername="";
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  setLoggedIn("");
+  showPage("login");
+}
+async function restoreSession(){
+  const saved=localStorage.getItem(SESSION_STORAGE_KEY);
+  if(!saved)return false;
+  try{
+    const session=JSON.parse(saved);
+    if(!session.token)throw new Error("Invalid saved session");
+    const data=await post({action:"session",sessionToken:session.token});
+    sessionToken=session.token;
+    setLoggedIn(data.username);
+    historyPage=1;
+    await loadHistory();
+    showPage("buy");
+    return true;
+  }catch(error){
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionToken="";
+    setLoggedIn("");
+    return false;
+  }
+}
 function showPage(name){
   if((name==="buy"||name==="history")&&!sessionToken){name="login";const msg=document.getElementById("loginMessage");msg.className="error";msg.textContent="Please log in to access this page.";}
   currentPage=name;
@@ -51,6 +87,7 @@ function showPage(name){
 document.querySelectorAll(".nav button").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
 document.getElementById("openSignup").addEventListener("click",event=>{event.preventDefault();showPage("signup")});
 document.getElementById("openLogin").addEventListener("click",event=>{event.preventDefault();showPage("login")});
+document.getElementById("logoutButton").addEventListener("click",clearSession);
 async function post(data){
   const response = await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)});
   const result = await response.json();
@@ -122,12 +159,15 @@ document.getElementById("loginForm").addEventListener("submit",async(event)=>{
   try{
     const data=await post({action:"login",username:document.getElementById("loginUsername").value,password:document.getElementById("loginPassword").value});
     sessionToken=data.sessionToken;
+    localStorage.setItem(SESSION_STORAGE_KEY,JSON.stringify({token:sessionToken,username:data.username}));
+    setLoggedIn(data.username);
     historyPage=1;
     message.className="success";
     message.textContent="Welcome, "+data.username+". Login successful.";
     document.getElementById("history").style.display="block";
     await loadHistory();
     document.getElementById("loginPassword").value="";
+    showPage("buy");
   }catch(error){message.className="error";message.textContent=error.message}
 });
 async function loadHistory(){
@@ -182,8 +222,7 @@ async function loadHistory(){
     errorText.textContent=error.message;
     itemsEl.appendChild(errorText);
     if(/log in again/i.test(error.message)){
-      sessionToken="";
-      showPage("login");
+      clearSession();
     }
   }
 }
@@ -207,6 +246,7 @@ document.getElementById("resetButton").addEventListener("click",async()=>{
   finally{button.disabled=false}
 });
 loadPlans().catch(error=>{plansEl.innerHTML="";errorEl.textContent=error.message});
+restoreSession();
 </script>
 </body>
 </html>

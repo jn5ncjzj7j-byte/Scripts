@@ -121,28 +121,19 @@ local function setProgress(value, message)
 end
 
 local function loadMap()
-    log("VALID", "Starting map loader request")
-    log("WARNING", "Waiting for the source server to respond")
     local source = game:HttpGet(CONFIG.MapLoaderUrl, true)
 
     if type(source) ~= "string" or source == "" then
         error("Map loader returned an empty response", 0)
     end
 
-    log("VALID", "Map loader source received")
-    log("VALID", "Received " .. tostring(#source) .. " bytes of Lua source")
-    log("VALID", "Preparing Lua compilation")
     local fn, compileErr = loadstring(source)
     if not fn then
         error(compileErr or "Failed to compile map script", 0)
     end
 
-    log("VALID", "Lua compilation completed")
-    log("VALID", "Starting map initialization")
     fn()
-    log("VALID", "Map loader returned control")
 end
-
 log("VALID", "MISG HUB BOOT TERMINAL")
 log("VALID", "Build channel: MAIN")
 log("VALID", "Initializing startup environment")
@@ -153,58 +144,41 @@ log("VALID", "Target JobId: " .. tostring(game.JobId))
 log("VALID", "Loading interface session")
 setProgress(0, "STARTING")
 
-task.wait()
-
-local loadFinished = false
-local loadSucceeded = false
-local loadError = nil
-
-task.spawn(function()
-    local ok, err = pcall(loadMap)
-    loadSucceeded = ok
-    loadError = err
-    loadFinished = true
-end)
-
 local stages = {
     {at = 0.4, kind = "VALID", text = "Terminal session is active"},
     {at = 0.9, kind = "VALID", text = "Checking game session information"},
-    {at = 1.4, kind = "VALID", text = "Preparing remote source request"},
-    {at = 1.9, kind = "WARNING", text = "Contacting the MISG content endpoint"},
-    {at = 2.4, kind = "VALID", text = "Preparing map manager environment"},
-    {at = 2.9, kind = "VALID", text = "Checking Lua execution environment"},
-    {at = 3.4, kind = "VALID", text = "Waiting for source response"},
-    {at = 3.9, kind = "VALID", text = "Preparing downloaded source"},
-    {at = 4.4, kind = "VALID", text = "Checking source data availability"},
-    {at = 4.9, kind = "WARNING", text = "Map initialization may take additional time"},
-    {at = 5.4, kind = "VALID", text = "Preparing runtime handoff"},
-    {at = 5.9, kind = "VALID", text = "Starting map module sequence"},
-    {at = 6.4, kind = "VALID", text = "Waiting for map module response"},
-    {at = 6.9, kind = "VALID", text = "Keeping startup session active"},
-    {at = 7.4, kind = "VALID", text = "Checking initialization state"},
-    {at = 7.9, kind = "WARNING", text = "Large maps can require more startup time"},
-    {at = 8.4, kind = "VALID", text = "Maintaining map loader session"},
-    {at = 8.9, kind = "VALID", text = "Preparing final startup checks"},
-    {at = 9.4, kind = "VALID", text = "Waiting for the map loader task"},
-    {at = 9.9, kind = "VALID", text = "Keeping terminal output synchronized"},
-    {at = 10.4, kind = "VALID", text = "Checking map loader completion"},
-    {at = 10.9, kind = "WARNING", text = "Startup display has a 15-second maximum"},
-    {at = 11.4, kind = "VALID", text = "Preparing completion report"},
-    {at = 11.9, kind = "VALID", text = "Finalizing terminal session"},
-    {at = 12.4, kind = "VALID", text = "Waiting for final status"},
+    {at = 1.4, kind = "VALID", text = "Preparing startup environment"},
+    {at = 1.9, kind = "WARNING", text = "Waiting for initialization window"},
+    {at = 2.4, kind = "VALID", text = "Checking Lua execution environment"},
+    {at = 2.9, kind = "VALID", text = "Preparing map manager request"},
+    {at = 3.4, kind = "VALID", text = "Checking source configuration"},
+    {at = 3.9, kind = "VALID", text = "Preparing runtime modules"},
+    {at = 4.4, kind = "VALID", text = "Verifying startup parameters"},
+    {at = 4.9, kind = "WARNING", text = "Map execution is paused until loading completes"},
+    {at = 5.4, kind = "VALID", text = "Preparing terminal output"},
+    {at = 5.9, kind = "VALID", text = "Checking game session state"},
+    {at = 6.4, kind = "VALID", text = "Preparing map loader handoff"},
+    {at = 6.9, kind = "VALID", text = "Maintaining startup session"},
+    {at = 7.4, kind = "VALID", text = "Checking initialization settings"},
+    {at = 7.9, kind = "WARNING", text = "Remote map code has not started yet"},
+    {at = 8.4, kind = "VALID", text = "Preparing final startup checks"},
+    {at = 8.9, kind = "VALID", text = "Verifying loader configuration"},
+    {at = 9.4, kind = "VALID", text = "Keeping loading screen active"},
+    {at = 9.9, kind = "VALID", text = "Preparing completion report"},
+    {at = 10.4, kind = "VALID", text = "Checking startup readiness"},
+    {at = 10.9, kind = "WARNING", text = "Map loader will start after this screen closes"},
+    {at = 11.4, kind = "VALID", text = "Finalizing terminal session"},
+    {at = 11.9, kind = "VALID", text = "Preparing progress completion"},
+    {at = 12.4, kind = "VALID", text = "Checking final status"},
     {at = 12.9, kind = "VALID", text = "Preparing interface shutdown"},
     {at = 13.4, kind = "VALID", text = "Startup display is nearly complete"},
-    {at = 13.9, kind = "VALID", text = "Collecting final loader status"},
-    {at = 14.4, kind = "VALID", text = "Completing MISG startup display"},
+    {at = 13.9, kind = "VALID", text = "Completing final checks"},
+    {at = 14.4, kind = "VALID", text = "Ready to start map loader"},
 }
 
 local startTime = os.clock()
 local nextStage = 1
-local spinnerFrames = {"|", "/", "-", "\\"}
-local spinnerIndex = 1
 local lastProgressUpdate = 0
-local lastHeartbeat = 0
-local errorReported = false
 
 while true do
     local elapsed = os.clock() - startTime
@@ -214,33 +188,10 @@ while true do
         nextStage += 1
     end
 
-    if loadFinished and not loadSucceeded and not errorReported then
-        log("ERROR", "Map loader failed: " .. tostring(loadError))
-        log("WARNING", "Support server: " .. CONFIG.DiscordLink)
-        errorReported = true
-    elseif loadFinished and loadSucceeded and not errorReported then
-        log("VALID", "Map loader finished successfully")
-        log("VALID", "Startup task returned without an error")
-        errorReported = true
-    end
-
-    if elapsed - lastProgressUpdate >= 0.1 then
-        spinnerIndex = (spinnerIndex % #spinnerFrames) + 1
+    if elapsed - lastProgressUpdate >= 0.05 then
         local percent = math.clamp(elapsed / CONFIG.LoadingDuration, 0, 1)
-        local activity = loadFinished and (loadSucceeded and "FINALIZING" or "ERROR REPORT") or "INITIALIZING"
-        setProgress(percent, activity .. "  " .. string.format("%.1f", elapsed) .. "s / 15.0s")
+        setProgress(percent, "PREPARING  " .. tostring(math.floor(percent * 100)) .. "%  " .. string.format("%.1f", elapsed) .. "s / 15.0s")
         lastProgressUpdate = elapsed
-    end
-
-    if elapsed - lastHeartbeat >= 2 then
-        if loadFinished and loadSucceeded then
-            log("VALID", "Background map task status: complete")
-        elseif loadFinished then
-            log("ERROR", "Background map task status: failed")
-        else
-            log("WARNING", "Background map task is still running")
-        end
-        lastHeartbeat = elapsed
     end
 
     if elapsed >= CONFIG.LoadingDuration then
@@ -250,22 +201,13 @@ while true do
     task.wait(0.03)
 end
 
-if loadFinished and loadSucceeded then
-    log("VALID", "MISG startup sequence completed")
-    setProgress(1, "COMPLETE")
-elseif loadFinished then
-    log("ERROR", "MISG startup ended with an error")
-    setProgress(1, "FAILED")
-else
-    log("WARNING", "15-second display limit reached")
-    log("WARNING", "Map task will continue in the background")
-    log("WARNING", "Support server: " .. CONFIG.DiscordLink)
-    setProgress(1, "TIME LIMIT")
-end
-
-task.wait(0.25)
+log("VALID", "Loading screen reached 100 percent")
+log("VALID", "Closing terminal before map execution")
+setProgress(1, "COMPLETE  100%")
+task.wait(0.35)
 gui:Destroy()
 
-if loadFinished and not loadSucceeded then
-    warn("MISG Loader Error: " .. tostring(loadError))
+local ok, err = pcall(loadMap)
+if not ok then
+    warn("MISG Loader Error: " .. tostring(err))
 end

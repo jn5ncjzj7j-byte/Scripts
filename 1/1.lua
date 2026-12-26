@@ -27,7 +27,36 @@ local function getProtectedParent()
 end
 
 local parent = getProtectedParent()
-if parent:FindFirstChild(CONFIG.GuiName) then
+local existingGui = parent:FindFirstChild(CONFIG.GuiName)
+
+if existingGui then
+    local existingTerminal = existingGui:FindFirstChild("TerminalOutput", true)
+
+    if existingTerminal and existingTerminal:IsA("TextLabel") then
+        local previousText = existingTerminal.Text
+        existingTerminal.Text = previousText .. (previousText == "" and "" or "\\n") .. '<font color="rgb(100,230,130)">[VALID]</font> <font color="rgb(225,225,225)">MISG Hub is already loaded. Duplicate launch cancelled.</font>'
+        task.wait(2)
+        if existingTerminal.Parent then
+            existingTerminal.Text = previousText
+        end
+    else
+        local notice = create("TextLabel", {
+            Name = "AlreadyLoadedNotice",
+            Position = UDim2.fromOffset(14, 14),
+            Size = UDim2.new(1, -28, 0, 28),
+            BackgroundTransparency = 1,
+            Text = "[VALID] MISG Hub is already loaded. Duplicate launch cancelled.",
+            TextColor3 = Color3.fromRGB(100, 230, 130),
+            TextSize = 14,
+            Font = Enum.Font.Code,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 999999,
+            Parent = existingGui,
+        })
+        task.wait(2)
+        notice:Destroy()
+    end
+
     return
 end
 

@@ -1,3 +1,3 @@
 window.MISG_STORE_CONFIG = {
-  apiBaseUrl: "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev"
+  apiBaseUrl: "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
 };

@@ -1,50 +1,52 @@
 # MISG Key System
 
-## What is included
+## Included files
 
-- `store/index.html`: dark test store with Buy buttons and generated-key display.
-- `store/config.js`: website API address.
-- `key-system/worker.js`: Cloudflare Worker API.
-- `MISG-Loader.lua`: Roblox-side key validation, then loads the existing `MisgHub.lua`.
+- `store/index.html`: dark test store.
+- `store/config.js`: Google Apps Script Web App URL for the store.
+- `worker.gs`: Google Apps Script API backed by a Google Sheet.
+- `MISG-Loader.lua`: validates the key and Roblox account before loading the Hub core.
 
-## Deploy the API
+## Set up Google Sheets and Apps Script
 
-1. Create a Cloudflare Worker and paste in `key-system/worker.js`.
-2. Create a Cloudflare KV namespace.
-3. In Worker Settings → Bindings, add a KV Namespace binding named `KEYS` and select that namespace.
-4. Deploy the Worker.
-5. Copy the Worker URL into `store/config.js` as `apiBaseUrl`.
-6. Also replace `ApiUrl` in `MISG-Loader.lua` with the Worker URL plus `/api/validate`.
+1. Create or open the Google Sheet that will store MISG keys.
+2. In that sheet, open **Extensions → Apps Script**.
+3. Replace the editor contents with the full contents of `worker.gs` from this repository. The filename in Apps Script can remain `Code.gs`; Google Apps Script does not require the file to be named `worker.gs`.
+4. Save the project.
+5. Select `setupKeySheet` in the function selector and click **Run** once. Approve the Google permissions. This creates or completes the `MISG Key Registry` tab and its required columns. Existing rows are preserved.
+6. Open **Deploy → New deployment**.
+7. Select **Web app**. Set **Execute as** to **Me**. Set access to **Anyone** so the Roblox loader and store can call the API.
+8. Deploy and copy the Web App URL ending in `/exec`.
+9. Replace `YOUR_DEPLOYMENT_ID` in both `store/config.js` and `MISG-Loader.lua` with the deployment URL. Use the complete URL, for example `https://script.google.com/macros/s/DEPLOYMENT_ID/exec`.
+10. If you change the Apps Script code later, create a new version through **Deploy → Manage deployments → Edit → New version → Deploy**.
 
-The Worker provides:
-- `GET /api/plans`
-- `POST /api/buy` with `{"planId":"basic"}`
-- `POST /api/validate` with `{"key":"MISG-XXXX-XXXX-XXXX","accountId":"RobloxUserId"}`
+## API actions
+
+- `GET ?action=plans` returns Basic, Plus, and Ultimate.
+- `POST` with `{"action":"buy","planId":"basic"}` generates a test key.
+- `POST` with `{"action":"validate","key":"MISG-XXXX-XXXX-XXXX","accountId":"RobloxUserId"}` validates and activates a key.
 
 ## Test plans
 
-The demo plans are configured in `DEFAULT_PLANS` in `key-system/worker.js`:
-- Basic: 1 month
-- Plus: 3 months
-- Ultimate: 6 months
+- Basic: 1 month.
+- Plus: 3 months.
+- Ultimate: 6 months.
 
-Change these values before deployment if you want different durations. Expiration begins on first successful activation, not when the demo key is generated.
+Expiration begins at first successful activation. The first Roblox UserId to activate a key is stored in the sheet's `HWID` column for compatibility with the original sheet layout. This is an account binding, not a physical device hardware ID.
+
+## Test-mode limits and security
+
+- The store's Buy button generates test keys and does not charge money.
+- Anyone who can access the public test store can generate test keys. Do not use this public endpoint as a paid store.
+- The Web App is public so the loader can validate keys. Do not add private secrets to client-side code.
+- Google Apps Script ContentService responses and cross-origin browser requests can behave differently across browsers. Verify the deployed store in a browser after setting the URL. The Roblox loader also needs to be tested with the deployed Web App URL.
+- This implementation does not process real payments or provide production-grade abuse prevention.
 
 ## Run the loader
-
-Set the key, then run:
 
 ```lua
 getgenv().Key = "MISG-XXXX-XXXX-XXXX"
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MISG-Loader.lua"))()
 ```
 
-The key is bound to the first Roblox account that activates it. This implementation uses the Roblox UserId rather than collecting a device hardware identifier.
-
-## Important test-mode limits
-
-- The Buy button does not charge money.
-- Anyone who can access the demo store can generate test keys.
-- This is not production payment infrastructure.
-- Protect the Worker with rate limits and an admin-only key-management route before any public paid launch.
-- The original Hub code is stored at `1/MisgHubCore.lua`. Both `MisgHub.lua` and `MISG-Loader.lua` now route through key validation.
+The original Hub core remains at `1/MisgHubCore.lua`. Both the main loader and the legacy `MisgHub.lua` entry route through key validation.

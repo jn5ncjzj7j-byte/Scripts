@@ -5,8 +5,6 @@ local CONFIG = {
     GuiName = "Misg_Hub",
     MapLoaderUrl = "https://github.com/jn5ncjzj7j-byte/Scripts/raw/refs/heads/main/1/map.lua",
     DiscordLink = "https://discord.gg/dZjcYQN9xe",
-    LoadTime = 1.5,
-    FadeTime = 0.8,
 }
 
 local function create(className, props, children)
@@ -28,13 +26,13 @@ local function getProtectedParent()
 end
 
 local function tween(instance, duration, goal, style)
-    local t = TweenService:Create(
+    local animation = TweenService:Create(
         instance,
         TweenInfo.new(duration, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
         goal
     )
-    t:Play()
-    return t
+    animation:Play()
+    return animation
 end
 
 local function round(radius)
@@ -55,136 +53,279 @@ if parent:FindFirstChild(CONFIG.GuiName) then
     return
 end
 
-if not game:IsLoaded() then
-    game.Loaded:Wait()
-end
-
 local gui = create("ScreenGui", {
     Name = CONFIG.GuiName,
     IgnoreGuiInset = true,
     ResetOnSpawn = false,
     DisplayOrder = 999999,
+    ZIndexBehavior = Enum.ZIndexBehavior.Global,
+    Enabled = true,
 })
 
-local titleStroke = create("UIStroke", {
-    Color = Color3.fromRGB(100, 100, 100),
-    Thickness = 2,
-})
-
-local titleLabel = create("TextLabel", {
+local blackScreen = create("Frame", {
+    Name = "BlackScreen",
     Size = UDim2.fromScale(1, 1),
-    BackgroundTransparency = 1,
-    Text = "MISG HUB",
-    TextColor3 = Color3.fromRGB(60, 60, 65),
-    TextSize = 36,
-    Font = Enum.Font.GothamBold,
-    ZIndex = 51,
-})
-
-local titleFrame = create("Frame", {
-    Size = UDim2.fromOffset(380, 90),
-    Position = UDim2.fromScale(0.5, 0.39),
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Rotation = 5,
-    BackgroundColor3 = Color3.fromRGB(220, 220, 225),
-    BackgroundTransparency = 0.5,
+    Position = UDim2.fromScale(0, 0),
+    BackgroundColor3 = Color3.fromRGB(4, 5, 8),
     BorderSizePixel = 0,
-    ZIndex = 50,
+    Active = true,
+    ZIndex = 1,
     Parent = gui,
-}, { round(UDim.new(1, 0)), titleStroke, titleLabel })
-
-local progress = create("Frame", {
-    Size = UDim2.new(0, 10, 1, -12),
-    Position = UDim2.new(0, 6, 0.5, 0),
-    AnchorPoint = Vector2.new(0, 0.5),
-    BackgroundColor3 = Color3.new(1, 1, 1),
-    BorderSizePixel = 0,
-    ZIndex = 51,
-}, { round(UDim.new(1, 0)) })
-
-local barStroke = create("UIStroke", {
-    Color = Color3.fromRGB(80, 80, 80),
-    Thickness = 1.5,
 })
 
-local barFrame = create("Frame", {
-    Size = UDim2.fromOffset(360, 50),
-    Position = UDim2.fromScale(0.5, 0.54),
+local backgroundGlow = create("Frame", {
+    Size = UDim2.fromScale(1, 1),
+    BackgroundColor3 = Color3.fromRGB(10, 14, 24),
+    BackgroundTransparency = 0.18,
+    BorderSizePixel = 0,
+    ZIndex = 2,
+    Parent = blackScreen,
+}, {
+    create("UIGradient", {
+        Rotation = 35,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(13, 20, 35)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(5, 7, 12)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 12, 28)),
+        }),
+    }),
+})
+
+local panel = create("Frame", {
+    Name = "InstallerPanel",
+    Size = UDim2.fromScale(0.86, 0.48),
+    Position = UDim2.fromScale(0.5, 0.5),
     AnchorPoint = Vector2.new(0.5, 0.5),
-    Rotation = -5,
-    BackgroundColor3 = Color3.fromRGB(40, 40, 45),
-    BackgroundTransparency = 0.5,
+    BackgroundColor3 = Color3.fromRGB(15, 18, 25),
+    BorderSizePixel = 0,
+    ZIndex = 5,
+    Parent = blackScreen,
+}, {
+    round(UDim.new(0, 16)),
+    create("UISizeConstraint", {
+        MinSize = Vector2.new(280, 250),
+        MaxSize = Vector2.new(560, 390),
+    }),
+    create("UIStroke", {
+        Color = Color3.fromRGB(49, 61, 82),
+        Thickness = 1.2,
+        Transparency = 0.15,
+    }),
+})
+
+local accent = create("Frame", {
+    Size = UDim2.new(1, 0, 0, 3),
+    BackgroundColor3 = Color3.fromRGB(105, 170, 255),
+    BorderSizePixel = 0,
+    ZIndex = 6,
+    Parent = panel,
+}, {
+    create("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 145, 255)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(145, 105, 255)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(75, 210, 190)),
+        }),
+    }),
+})
+
+local terminalTag = create("TextLabel", {
+    Position = UDim2.new(0, 24, 0, 22),
+    Size = UDim2.new(1, -48, 0, 20),
+    BackgroundTransparency = 1,
+    Text = "MISG  /  SYSTEM INSTALLER",
+    TextColor3 = Color3.fromRGB(120, 164, 220),
+    TextSize = 11,
+    Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 7,
+    Parent = panel,
+})
+
+local title = create("TextLabel", {
+    Position = UDim2.new(0, 24, 0, 51),
+    Size = UDim2.new(1, -48, 0, 38),
+    BackgroundTransparency = 1,
+    Text = "Preparing your experience",
+    TextColor3 = Color3.fromRGB(240, 243, 250),
+    TextSize = 22,
+    TextScaled = true,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 7,
+    Parent = panel,
+}, {
+    create("UITextSizeConstraint", { MinTextSize = 16, MaxTextSize = 22 }),
+})
+
+local subtitle = create("TextLabel", {
+    Position = UDim2.new(0, 24, 0, 94),
+    Size = UDim2.new(1, -48, 0, 25),
+    BackgroundTransparency = 1,
+    Text = "Initializing MISG components...",
+    TextColor3 = Color3.fromRGB(151, 161, 180),
+    TextSize = 13,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 7,
+    Parent = panel,
+})
+
+local terminal = create("TextLabel", {
+    Position = UDim2.new(0, 24, 0, 135),
+    Size = UDim2.new(1, -48, 0, 76),
+    BackgroundColor3 = Color3.fromRGB(8, 11, 17),
+    BorderSizePixel = 0,
+    Text = "> boot sequence started\n> checking game environment...\n> preparing interface",
+    TextColor3 = Color3.fromRGB(130, 194, 164),
+    TextSize = 12,
+    Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    ZIndex = 7,
+    Parent = panel,
+}, {
+    round(UDim.new(0, 8)),
+    create("UIPadding", {
+        PaddingLeft = UDim.new(0, 12),
+        PaddingTop = UDim.new(0, 10),
+    }),
+})
+
+local progressTrack = create("Frame", {
+    Position = UDim2.new(0, 24, 1, -57),
+    Size = UDim2.new(1, -48, 0, 7),
+    BackgroundColor3 = Color3.fromRGB(38, 45, 58),
     BorderSizePixel = 0,
     ClipsDescendants = true,
-    ZIndex = 50,
-    Parent = gui,
-}, { round(UDim.new(1, 0)), barStroke, progress })
+    ZIndex = 7,
+    Parent = panel,
+}, { round(UDim.new(1, 0)) })
+
+local progressFill = create("Frame", {
+    Size = UDim2.new(0, 0, 1, 0),
+    BackgroundColor3 = Color3.fromRGB(105, 170, 255),
+    BorderSizePixel = 0,
+    ZIndex = 8,
+    Parent = progressTrack,
+}, {
+    round(UDim.new(1, 0)),
+    create("UIGradient", {
+        Color = ColorSequence.new(Color3.fromRGB(80, 145, 255), Color3.fromRGB(110, 220, 190)),
+    }),
+})
+
+local status = create("TextLabel", {
+    Position = UDim2.new(0, 24, 1, -39),
+    Size = UDim2.new(1, -48, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "STARTING",
+    TextColor3 = Color3.fromRGB(145, 158, 180),
+    TextSize = 10,
+    Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 7,
+    Parent = panel,
+})
+
+local percent = create("TextLabel", {
+    Position = UDim2.new(1, -72, 1, -39),
+    Size = UDim2.new(0, 48, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "0%",
+    TextColor3 = Color3.fromRGB(205, 216, 235),
+    TextSize = 11,
+    Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    ZIndex = 7,
+    Parent = panel,
+})
 
 gui.Parent = parent
 
+local function setProgress(value, message, state)
+    value = math.clamp(value, 0, 1)
+    progressFill.Size = UDim2.new(value, 0, 1, 0)
+    percent.Text = tostring(math.floor(value * 100)) .. "%"
+    subtitle.Text = message
+    status.Text = state
+end
+
 local function showError(err)
-    titleFrame:Destroy()
-    barFrame:Destroy()
-    gui.Enabled = true
+    panel:Destroy()
 
-    local scale = create("UIScale", { Scale = 0.9 })
-
-    local accent = create("Frame", {
-        Size = UDim2.new(1, 0, 0, 4),
-        BackgroundColor3 = Color3.fromRGB(88, 101, 242),
+    local card = create("Frame", {
+        Size = UDim2.fromScale(0.86, 0.42),
+        Position = UDim2.fromScale(0.5, 0.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        BackgroundColor3 = Color3.fromRGB(17, 20, 28),
         BorderSizePixel = 0,
-        ZIndex = 102,
+        ZIndex = 20,
+        Parent = blackScreen,
     }, {
-        create("UIGradient", {
-            Color = ColorSequence.new(Color3.fromRGB(88, 101, 242), Color3.fromRGB(190, 80, 240)),
+        round(UDim.new(0, 14)),
+        create("UISizeConstraint", {
+            MinSize = Vector2.new(280, 220),
+            MaxSize = Vector2.new(500, 300),
+        }),
+        create("UIStroke", {
+            Color = Color3.fromRGB(65, 72, 91),
+            Thickness = 1.2,
         }),
     })
 
-    local title = create("TextLabel", {
-        Position = UDim2.fromOffset(20, 24),
-        Size = UDim2.new(1, -70, 0, 26),
-        BackgroundTransparency = 1,
-        Text = "Game Not Supported",
-        TextColor3 = Color3.new(1, 1, 1),
-        TextSize = 20,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Font = Enum.Font.GothamBold,
-        ZIndex = 102,
+    create("Frame", {
+        Size = UDim2.new(1, 0, 0, 3),
+        BackgroundColor3 = Color3.fromRGB(235, 95, 105),
+        BorderSizePixel = 0,
+        ZIndex = 21,
+        Parent = card,
     })
 
-    local subtitle = create("TextLabel", {
-        Position = UDim2.fromOffset(20, 54),
-        Size = UDim2.new(1, -40, 0, 36),
+    create("TextLabel", {
+        Position = UDim2.new(0, 20, 0, 22),
+        Size = UDim2.new(1, -40, 0, 30),
         BackgroundTransparency = 1,
-        Text = "This game isn't supported yet or the map failed to load.",
-        TextColor3 = Color3.fromRGB(150, 150, 160),
-        TextSize = 13,
+        Text = "INITIALIZATION FAILED",
+        TextColor3 = Color3.fromRGB(255, 130, 140),
+        TextSize = 17,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 21,
+        Parent = card,
+    })
+
+    create("TextLabel", {
+        Position = UDim2.new(0, 20, 0, 61),
+        Size = UDim2.new(1, -40, 0, 48),
+        BackgroundTransparency = 1,
+        Text = "This experience could not be initialized. You can report the issue in the MISG Discord.",
+        TextColor3 = Color3.fromRGB(166, 175, 192),
+        TextSize = 12,
         TextWrapped = true,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Top,
-        Font = Enum.Font.GothamMedium,
-        ZIndex = 102,
+        Font = Enum.Font.Gotham,
+        ZIndex = 21,
+        Parent = card,
     })
 
-    local idPill = create("TextLabel", {
-        Position = UDim2.fromOffset(20, 100),
-        Size = UDim2.new(1, -40, 0, 32),
-        BackgroundColor3 = Color3.fromRGB(34, 34, 40),
-        BorderSizePixel = 0,
-        Text = "Place ID: " .. game.PlaceId,
-        TextColor3 = Color3.fromRGB(200, 200, 210),
-        TextSize = 13,
+    create("TextLabel", {
+        Position = UDim2.new(0, 20, 0, 119),
+        Size = UDim2.new(1, -40, 0, 24),
+        BackgroundTransparency = 1,
+        Text = "PLACE ID  /  " .. tostring(game.PlaceId),
+        TextColor3 = Color3.fromRGB(130, 153, 190),
+        TextSize = 11,
+        Font = Enum.Font.Code,
         TextXAlignment = Enum.TextXAlignment.Left,
-        Font = Enum.Font.GothamMedium,
-        ZIndex = 102,
-    }, {
-        round(UDim.new(0, 8)),
-        create("UIPadding", { PaddingLeft = UDim.new(0, 12) }),
+        ZIndex = 21,
+        Parent = card,
     })
 
-    local discordColor = Color3.fromRGB(88, 101, 242)
+    local discordColor = Color3.fromRGB(75, 105, 220)
     local copyBtn = create("TextButton", {
-        Position = UDim2.new(0, 20, 1, -58),
+        Position = UDim2.new(0, 20, 1, -57),
         Size = UDim2.new(1, -40, 0, 38),
         BackgroundColor3 = discordColor,
         BorderSizePixel = 0,
@@ -192,79 +333,55 @@ local function showError(err)
         Text = "Copy Discord Link",
         TextColor3 = Color3.new(1, 1, 1),
         Font = Enum.Font.GothamBold,
-        TextSize = 14,
-        ZIndex = 102,
-    }, { round(UDim.new(0, 10)) })
-    addHover(copyBtn, discordColor, Color3.fromRGB(110, 122, 250))
+        TextSize = 13,
+        ZIndex = 21,
+        Parent = card,
+    }, { round(UDim.new(0, 9)) })
 
-    local closeColor = Color3.fromRGB(45, 45, 52)
+    addHover(copyBtn, discordColor, Color3.fromRGB(96, 126, 240))
+
     local closeBtn = create("TextButton", {
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -12, 0, 16),
+        Position = UDim2.new(1, -12, 0, 12),
         Size = UDim2.fromOffset(28, 28),
-        BackgroundColor3 = closeColor,
+        BackgroundColor3 = Color3.fromRGB(42, 47, 59),
         BorderSizePixel = 0,
         AutoButtonColor = false,
         Text = "X",
-        TextColor3 = Color3.fromRGB(210, 210, 215),
+        TextColor3 = Color3.fromRGB(220, 225, 235),
         Font = Enum.Font.GothamBold,
-        TextSize = 13,
-        ZIndex = 103,
+        TextSize = 12,
+        ZIndex = 22,
+        Parent = card,
     }, { round(UDim.new(0, 8)) })
-    addHover(closeBtn, closeColor, Color3.fromRGB(200, 60, 60))
 
-    local card = create("CanvasGroup", {
-        GroupTransparency = 1,
-        Size = UDim2.fromOffset(340, 200),
-        Position = UDim2.fromScale(0.5, 0.5),
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundColor3 = Color3.fromRGB(24, 24, 28),
-        BorderSizePixel = 0,
-        ZIndex = 100,
-        Parent = gui,
-    }, {
-        round(UDim.new(0, 14)),
-        create("UIStroke", { Color = Color3.fromRGB(60, 60, 70), Thickness = 1.5 }),
-        scale,
-        accent,
-        title,
-        subtitle,
-        idPill,
-        copyBtn,
-        closeBtn,
-    })
-
-    tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-    tween(card, 0.25, { GroupTransparency = 0 })
-
-    local closing = false
     closeBtn.MouseButton1Click:Connect(function()
-        if closing then return end
-        closing = true
-        tween(scale, 0.25, { Scale = 0.85 })
-        local fadeOut = tween(card, 0.25, { GroupTransparency = 1 })
-        fadeOut.Completed:Connect(function()
-            gui:Destroy()
-        end)
+        tween(card, 0.2, { BackgroundTransparency = 1 })
+        task.wait(0.2)
+        gui:Destroy()
     end)
 
     local copying = false
     copyBtn.MouseButton1Click:Connect(function()
-        if copying then return end
+        if copying then
+            return
+        end
         if not setclipboard then
-            copyBtn.Text = "Executor not supported"
+            copyBtn.Text = "Clipboard not supported"
             return
         end
         copying = true
         setclipboard(CONFIG.DiscordLink)
         copyBtn.Text = "Copied!"
         task.delay(2, function()
-            copyBtn.Text = "Copy Discord Link"
+            if copyBtn.Parent then
+                copyBtn.Text = "Copy Discord Link"
+            end
             copying = false
         end)
     end)
 
-    warn("Map Loader Error: " .. tostring(err))
+    warn("MISG Loader Error: " .. tostring(err))
 end
 
 local function loadMap()
@@ -276,23 +393,67 @@ local function loadMap()
     fn()
 end
 
-local fill = tween(progress, CONFIG.LoadTime, {
-    Size = UDim2.new(1, -12, 1, -12),
-}, Enum.EasingStyle.Linear)
+setProgress(0.08, "Waiting for the game environment...", "BOOT")
+terminal.Text = "> boot sequence started\n> loading game environment...\n> preparing MISG installer"
 
-fill.Completed:Connect(function()
-    tween(titleFrame, CONFIG.FadeTime, { BackgroundTransparency = 1 })
-    tween(barFrame, CONFIG.FadeTime, { BackgroundTransparency = 1 })
-    tween(progress, CONFIG.FadeTime, { BackgroundTransparency = 1 })
-    tween(titleLabel, CONFIG.FadeTime, { TextTransparency = 1 })
-    tween(titleStroke, CONFIG.FadeTime, { Transparency = 1 })
-    local lastFade = tween(barStroke, CONFIG.FadeTime, { Transparency = 1 })
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
 
-    lastFade.Completed:Connect(function()
-        gui.Enabled = false
-        local ok, err = pcall(loadMap)
-        if not ok then
-            showError(err)
-        end
-    end)
+setProgress(0.24, "Game environment ready. Loading MISG modules...", "ENVIRONMENT READY")
+terminal.Text = "> game environment detected [OK]\n> initializing interface [OK]\n> preparing map modules..."
+
+local resultEvent = Instance.new("BindableEvent")
+local loadFinished = false
+local loadSucceeded = false
+local loadError = nil
+
+task.spawn(function()
+    local ok, err = pcall(loadMap)
+    loadSucceeded = ok
+    loadError = err
+    loadFinished = true
+    resultEvent:Fire()
 end)
+
+local progressValue = 0.24
+local startedAt = os.clock()
+while not loadFinished do
+    local elapsed = os.clock() - startedAt
+    progressValue = math.min(0.9, 0.24 + elapsed * 0.055)
+    setProgress(progressValue, "Installing and preparing map components...", "LOADING MODULES")
+    if elapsed > 1.2 then
+        terminal.Text = "> game environment detected [OK]\n> interface initialized [OK]\n> loading map components..."
+    end
+    task.wait(0.08)
+end
+
+resultEvent:Destroy()
+
+if not loadSucceeded then
+    showError(loadError)
+    return
+end
+
+terminal.Text = "> game environment detected [OK]\n> map modules loaded [OK]\n> initialization complete"
+setProgress(1, "Everything is ready. Enjoy your experience.", "COMPLETE")
+task.wait(0.35)
+
+tween(panel, 0.35, { BackgroundTransparency = 1 })
+tween(backgroundGlow, 0.35, { BackgroundTransparency = 1 })
+tween(blackScreen, 0.45, { BackgroundTransparency = 1 })
+
+for _, descendant in ipairs(gui:GetDescendants()) do
+    if descendant:IsA("TextLabel") then
+        tween(descendant, 0.25, { TextTransparency = 1 })
+    elseif descendant:IsA("Frame") then
+        if descendant ~= blackScreen and descendant ~= backgroundGlow then
+            tween(descendant, 0.25, { BackgroundTransparency = 1 })
+        end
+    elseif descendant:IsA("UIStroke") then
+        tween(descendant, 0.25, { Transparency = 1 })
+    end
+end
+
+task.wait(0.5)
+gui:Destroy()

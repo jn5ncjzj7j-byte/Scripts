@@ -20,7 +20,7 @@
 ## API actions
 
 - `GET ?action=plans`: returns the available test plans.
-- `POST {"action":"buy","planId":"basic"}`: generates a test key.
+- `POST {"action":"buy","planId":"basic","sessionToken":"..."}`: generates a test key for the authenticated account.\n- `POST {"action":"history","sessionToken":"...","page":1}`: returns that account’s purchase history, with at most five keys per page.
 - `POST {"action":"validate","key":"MISG-XXXX-XXXX-XXXX","hwid":"executor-id"}`: activates and validates a key.
 - `POST {"action":"resetHwid","key":"MISG-XXXX-XXXX-XXXX"}`: clears the device binding for an active key.
 

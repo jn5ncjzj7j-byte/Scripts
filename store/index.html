@@ -22,7 +22,8 @@ button{border:0;border-radius:10px;background:var(--accent);color:#101010;font-w
 <section class="grid" id="plans"><article class="plan"><h2>Loading plans</h2><p>Connecting to the key service...</p></article></section>
 <div class="notice">Expiration starts on first successful activation. One key is linked to one executor device identifier.</div>
 <section class="result" id="result"><h3>Your script is ready</h3><p id="planName" class="muted"></p><div class="key" id="keyValue"></div><textarea class="scriptbox" id="scriptValue" readonly></textarea><button class="copy" id="copyButton">Copy script</button><p class="muted">Keep your key private. The first device to activate it becomes linked.</p></section>
-<section class="panel" id="accounts"><h2>MISG Account</h2><p class="muted">Register an account or log in. Registration asks you to enter the password twice to catch typing mistakes.</p><div class="accountGrid"><form class="accountForm" id="registerForm"><h3>Create account</h3><input class="field" id="registerUsername" placeholder="Username" minlength="3" maxlength="20" autocomplete="username" required><input class="field" id="registerPassword" type="password" placeholder="Password (10+ characters)" minlength="10" maxlength="128" autocomplete="new-password" required><input class="field" id="confirmPassword" type="password" placeholder="Confirm password" minlength="10" maxlength="128" autocomplete="new-password" required><button type="submit">Register</button><p id="registerMessage" class="muted"></p></form><form class="accountForm" id="loginForm"><h3>Log in</h3><input class="field" id="loginUsername" placeholder="Username" autocomplete="username" required><input class="field" id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required><button type="submit">Log in</button><p id="loginMessage" class="muted"></p></form></div></section>\n<section class="panel" id="reset"><h2>Reset HWID</h2><p class="muted">Enter your key to clear its current device binding. The next successful activation will link the new device. Your remaining subscription time will not change.</p><input class="field" id="resetKey" autocomplete="off" placeholder="MISG-XXXX-XXXX-XXXX"><button class="resetButton" id="resetButton">Reset HWID</button><p id="resetMessage" class="muted"></p></section>
+<section class="panel" id="accounts"><h2>MISG Account</h2><p class="muted">Register an account or log in. Registration asks you to enter the password twice to catch typing mistakes.</p><div class="accountGrid"><form class="accountForm" id="registerForm"><h3>Create account</h3><input class="field" id="registerUsername" placeholder="Username" minlength="3" maxlength="20" autocomplete="username" required><input class="field" id="registerPassword" type="password" placeholder="Password (10+ characters)" minlength="10" maxlength="128" autocomplete="new-password" required><input class="field" id="confirmPassword" type="password" placeholder="Confirm password" minlength="10" maxlength="128" autocomplete="new-password" required><button type="submit">Register</button><p id="registerMessage" class="muted"></p></form><form class="accountForm" id="loginForm"><h3>Log in</h3><input class="field" id="loginUsername" placeholder="Username" autocomplete="username" required><input class="field" id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required><button type="submit">Log in</button><p id="loginMessage" class="muted"></p></form></div></section>\n<section class="panel" id="history" style="display:none"><h2>Purchase History</h2><p class="muted" id="historySummary">Your purchased keys will appear here.</p><div id="historyItems"></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px"><button class="copy" id="previousPage" type="button" disabled>Previous</button><span class="muted" id="pageLabel">Page 1</span><button class="copy" id="nextPage" type="button" disabled>Next</button></div></section>
+<section class="panel" id="reset"><h2>Reset HWID</h2><p class="muted">Enter your key to clear its current device binding. The next successful activation will link the new device. Your remaining subscription time will not change.</p><input class="field" id="resetKey" autocomplete="off" placeholder="MISG-XXXX-XXXX-XXXX"><button class="resetButton" id="resetButton">Reset HWID</button><p id="resetMessage" class="muted"></p></section>
 <p class="error" id="error"></p>
 </main>
 <div class="footer">MISG KEY STORE · TEST MODE · NO REAL PAYMENTS</div>
@@ -33,6 +34,8 @@ const api = String(config.apiBaseUrl || "").replace(/\/$/, "");
 const plansEl = document.getElementById("plans");
 const errorEl = document.getElementById("error");
 const resultEl = document.getElementById("result");
+let sessionToken = "";
+let historyPage = 1;
 async function post(data){
   const response = await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)});
   const result = await response.json();
@@ -59,16 +62,19 @@ async function loadPlans(){
 }
 async function buy(plan,button){
   errorEl.textContent="";
+  if(!sessionToken){errorEl.textContent="Please log in before buying a key.";document.getElementById("accounts").scrollIntoView({behavior:"smooth",block:"center"});return}
   button.disabled=true;
   button.textContent="Generating...";
   try{
-    const data=await post({action:"buy",planId:plan.id});
+    const data=await post({action:"buy",planId:plan.id,sessionToken:sessionToken});
     const script='getgenv().Key = "'+data.key+'"\nloadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MISG-Loader.lua"))()';
     document.getElementById("planName").textContent=data.plan.name+" · "+data.plan.months+" month(s) · test purchase";
     document.getElementById("keyValue").textContent=data.key;
     document.getElementById("scriptValue").value=script;
     resultEl.classList.add("show");
     resultEl.scrollIntoView({behavior:"smooth",block:"center"});
+    historyPage=1;
+    await loadHistory();
   }catch(error){errorEl.textContent=error.message}
   finally{button.disabled=false;button.textContent="Buy test key"}
 }
@@ -100,10 +106,77 @@ document.getElementById("loginForm").addEventListener("submit",async(event)=>{
   message.textContent="Logging in...";
   try{
     const data=await post({action:"login",username:document.getElementById("loginUsername").value,password:document.getElementById("loginPassword").value});
+    sessionToken=data.sessionToken;
+    historyPage=1;
     message.className="success";
     message.textContent="Welcome, "+data.username+". Login successful.";
+    document.getElementById("history").style.display="block";
+    await loadHistory();
     document.getElementById("loginPassword").value="";
   }catch(error){message.className="error";message.textContent=error.message}
+});
+async function loadHistory(){
+  if(!sessionToken)return;
+  const panel=document.getElementById("history");
+  const itemsEl=document.getElementById("historyItems");
+  const summary=document.getElementById("historySummary");
+  const previous=document.getElementById("previousPage");
+  const next=document.getElementById("nextPage");
+  itemsEl.innerHTML='<p class="muted">Loading purchase history...</p>';
+  try{
+    const data=await post({action:"history",sessionToken:sessionToken,page:historyPage});
+    historyPage=data.page;
+    summary.textContent=data.totalItems+" key(s) purchased by "+data.username+". Showing up to 5 keys per page.";
+    itemsEl.innerHTML="";
+    if(!data.items.length){
+      itemsEl.innerHTML='<p class="muted">No purchased keys yet. Buy a test key to see it here.</p>';
+    }else{
+      data.items.forEach(item=>{
+        const card=document.createElement("div");
+        card.style.cssText="border:1px solid #292929;border-radius:12px;padding:14px;margin:10px 0;background:#0b0b0b";
+        const title=document.createElement("strong");
+        title.textContent=item.plan+" · "+item.status;
+        const key=document.createElement("div");
+        key.className="key";
+        key.style.fontSize="15px";
+        key.textContent=item.key;
+        const dates=document.createElement("p");
+        dates.className="muted";
+        const created=item.createdAt?new Date(item.createdAt).toLocaleString():"Not activated";
+        const expires=item.expiresAt?new Date(item.expiresAt).toLocaleString():"Starts on first activation";
+        dates.textContent="Purchased: "+created+" · Expires: "+expires;
+        const copy=document.createElement("button");
+        copy.type="button";
+        copy.className="copy";
+        copy.textContent="Copy key";
+        copy.addEventListener("click",async()=>{
+          try{await navigator.clipboard.writeText(item.key);copy.textContent="Copied"}
+          catch{copy.textContent="Copy unavailable"}
+        });
+        card.append(title,key,dates,copy);
+        itemsEl.appendChild(card);
+      });
+    }
+    document.getElementById("pageLabel").textContent="Page "+data.page+" of "+data.totalPages;
+    previous.disabled=data.page<=1;
+    next.disabled=data.page>=data.totalPages;
+  }catch(error){
+    itemsEl.innerHTML="";
+    const errorText=document.createElement("p");
+    errorText.className="error";
+    errorText.textContent=error.message;
+    itemsEl.appendChild(errorText);
+    if(/log in again/i.test(error.message)){
+      sessionToken="";
+      panel.style.display="none";
+    }
+  }
+}
+document.getElementById("previousPage").addEventListener("click",()=>{
+  if(historyPage>1){historyPage--;loadHistory()}
+});
+document.getElementById("nextPage").addEventListener("click",()=>{
+  historyPage++;loadHistory()
 });
 document.getElementById("resetButton").addEventListener("click",async()=>{
   const button=document.getElementById("resetButton");

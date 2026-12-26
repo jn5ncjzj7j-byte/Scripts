@@ -1,5 +1,5 @@
 local CONFIG = {
-    ApiUrl = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
+    ApiUrl = "https://script.google.com/macros/s/AKfycbzrYDugLBx_-btbOOn9QC0sn69mZdLy36ciwA0Zm-qVy6fImTE9Qltd-HEXMAY8wuo_/exec",
     HubUrl = "https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/1/MisgHubCore.lua"
 }
 

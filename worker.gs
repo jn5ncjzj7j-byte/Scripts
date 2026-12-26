@@ -270,7 +270,7 @@ function getPurchaseHistory(body) {
       const row = rows[i];
       if (String(row[headers.Owner - 1] || "").trim().toLowerCase() !== account.username.toLowerCase()) continue;
       const notes = String(row[headers.Notes - 1] || "");
-      const planName = notes.match(/Plan:\\s*([^;]+)/i)?.[1] || "Key";
+      const planName = notes.match(/Plan:\s*([^;]+)/i)?.[1] || "Key";
       items.push({
         key: String(row[headers.Key - 1] || ""),
         status: String(row[headers.Status - 1] || ""),

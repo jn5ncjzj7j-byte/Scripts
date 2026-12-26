@@ -99,7 +99,7 @@ function validateKey(body) {
   }
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(3000);
     const sheet = getKeySheet();
     const headers = getHeaders(sheet);
     const rowNumber = findRow(sheet, headers.Key, key);

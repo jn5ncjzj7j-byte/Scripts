@@ -9,16 +9,27 @@ const PLANS = [
 ];
 
 function setupKeySheet() {
+  const spreadsheet = getSpreadsheet();
+  ensureSheet(spreadsheet, SHEET_NAME, HEADERS);
+  ensureSheet(spreadsheet, USERS_SHEET_NAME, USERS_HEADERS);
+  return "MISG Key Registry and MISG Users are ready.";
+}
+
+function getSpreadsheet() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  if (!spreadsheet) throw new Error("Open this script from the Google Sheet, then run setupKeySheet.");
-  let sheet = spreadsheet.getSheetByName(SHEET_NAME);
-  if (!sheet) sheet = spreadsheet.insertSheet(SHEET_NAME);
+  if (!spreadsheet) throw new Error("No spreadsheet is linked to this Apps Script project.");
+  return spreadsheet;
+}
+
+function ensureSheet(spreadsheet, name, headers) {
+  let sheet = spreadsheet.getSheetByName(name);
+  if (!sheet) sheet = spreadsheet.insertSheet(name);
   const lastColumn = Math.max(sheet.getLastColumn(), 1);
   const current = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(value => String(value).trim());
   if (!current.some(Boolean)) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   } else {
-    HEADERS.forEach(header => {
+    headers.forEach(header => {
       if (!current.includes(header)) {
         sheet.getRange(1, sheet.getLastColumn() + 1).setValue(header);
         current.push(header);
@@ -26,22 +37,7 @@ function setupKeySheet() {
     });
   }
   sheet.setFrozenRows(1);
-  let users = spreadsheet.getSheetByName(USERS_SHEET_NAME);
-  if (!users) users = spreadsheet.insertSheet(USERS_SHEET_NAME);
-  const userLastColumn = Math.max(users.getLastColumn(), 1);
-  const userCurrent = users.getRange(1, 1, 1, userLastColumn).getValues()[0].map(value => String(value).trim());
-  if (!userCurrent.some(Boolean)) {
-    users.getRange(1, 1, 1, USERS_HEADERS.length).setValues([USERS_HEADERS]);
-  } else {
-    USERS_HEADERS.forEach(header => {
-      if (!userCurrent.includes(header)) {
-        users.getRange(1, users.getLastColumn() + 1).setValue(header);
-        userCurrent.push(header);
-      }
-    });
-  }
-  users.setFrozenRows(1);
-  return "MISG Key Registry and MISG Users are ready.";
+  return sheet;
 }
 
 function doGet(e) {
@@ -296,9 +292,7 @@ function getPurchaseHistory(body) {
 function getUsersSheet() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error("No spreadsheet is linked.");
-  const sheet = spreadsheet.getSheetByName(USERS_SHEET_NAME);
-  if (!sheet) throw new Error("Run setupKeySheet() again to create the MISG Users sheet.");
-  return sheet;
+  return ensureSheet(spreadsheet, USERS_SHEET_NAME, USERS_HEADERS);
 }
 
 function getUserHeaders(sheet) {
@@ -326,9 +320,7 @@ function hashPassword(password, salt) {
 function getKeySheet() {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   if (!spreadsheet) throw new Error("No spreadsheet is linked. Open this script from your key spreadsheet.");
-  const sheet = spreadsheet.getSheetByName(SHEET_NAME);
-  if (!sheet) throw new Error("Run setupKeySheet() once before using the API.");
-  return sheet;
+  return ensureSheet(spreadsheet, SHEET_NAME, HEADERS);
 }
 
 function getHeaders(sheet) {

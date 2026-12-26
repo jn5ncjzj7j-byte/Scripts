@@ -59,6 +59,7 @@ function doPost(e) {
   if (action === "resetHwid") return resetHwid(body);
   if (action === "register") return registerUser(body);
   if (action === "login") return loginUser(body);
+  if (action === "session") return sessionStatus(body);
   if (action === "history") return getPurchaseHistory(body);
   return output({ ok: false, error: "Unknown action." });
 }
@@ -250,6 +251,12 @@ function getSessionAccount(token) {
     return { username: String(row[headers.Username - 1]) };
   }
   return null;
+}
+
+function sessionStatus(body) {
+  const account = getSessionAccount(body.sessionToken);
+  if (!account) return output({ ok: false, error: "Session expired. Please log in again." });
+  return output({ ok: true, username: account.username });
 }
 
 function getPurchaseHistory(body) {

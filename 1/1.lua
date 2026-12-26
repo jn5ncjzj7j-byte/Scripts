@@ -85,7 +85,7 @@ if existingState or existingMarker then
         Name = "Misg_Hub_DuplicateNotice",
         IgnoreGuiInset = true,
         ResetOnSpawn = false,
-        DisplayOrder = 1000000,
+        DisplayOrder = 2147483647,
         ZIndexBehavior = Enum.ZIndexBehavior.Global,
         Parent = parent,
     })
@@ -103,7 +103,7 @@ if existingState or existingMarker then
     create("TextLabel", {
         Name = "ErrorMessage",
         Position = UDim2.fromOffset(14, 14),
-        Size = UDim2.new(1, -28, 0, 48),
+        Size = UDim2.new(1, -28, 0, 24),
         BackgroundTransparency = 1,
         Text = "[ERROR] MISG Hub is already " .. (state == "LOADING" and "starting" or "loaded") .. ". Duplicate launch cancelled.",
         TextColor3 = Color3.fromRGB(255, 75, 75),
@@ -117,7 +117,7 @@ if existingState or existingMarker then
 
     local countdown = create("TextLabel", {
         Name = "ClosingCountdown",
-        Position = UDim2.fromOffset(14, 66),
+        Position = UDim2.fromOffset(14, 40),
         Size = UDim2.new(1, -28, 0, 24),
         BackgroundTransparency = 1,
         Text = "",

@@ -193,3 +193,17 @@ The Store has separate Login and Sign up pages. After login, the Login and Sign 
  automatically. The hash still uses 12,000 SHA-256 rounds, but the new format hashes raw digest bytes rather than converting every round to hexadecimal text.
 
 This remains a test account system, not production-grade account security. Browser local storage is accessible to scripts running on the same site, so do not reuse an important password or store sensitive information in this account.
+
+
+## Running MISG Hub with key verification
+
+The public entry point is `1/1.lua`. Key verification is built into this file, so running the hub directly without a key is rejected before the map manager starts.
+
+Set the key before executing the entry point:
+
+```lua
+getgenv().Key = "MISG-XXXX-XXXX-XXXX"
+loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/1/1.lua"))()
+```
+
+The entry point checks the key with the MISG API and only continues to the existing loading screen and map manager after the API returns `ok: true`. A failed check is displayed on the terminal screen and the startup is cancelled. The executor must expose a supported HWID getter and HTTP request function. The API validation lock wait is limited to 3 seconds so a busy request fails visibly instead of appearing stuck.

@@ -13,9 +13,9 @@
 2. Open **Extensions → Apps Script**.
 3. Replace the editor contents with this repository's `worker.gs`. The Apps Script file may remain named `Code.gs`.
 4. Save, select `setupKeySheet`, click **Run**, and approve the requested permissions.
-5. Deploy as a **Web app**, set **Execute as: Me**, and **Who has access: Anyone**.
-6. Use the deployed `/exec` URL in `store/config.js` and `MISG-Loader.lua`.
-7. After changing Apps Script code, use **Deploy → Manage deployments → Edit → New version → Deploy**.
+5. Run `setupKeySheet()` again after updating the script. It creates a separate `MISG Users` tab with Username, Password Hash, Salt, Created At, and Status columns. Existing rows are preserved.\n6. Deploy as a **Web app**, set **Execute as: Me**, and **Who has access: Anyone**.
+7. Use the deployed `/exec` URL in `store/config.js` and `MISG-Loader.lua`.
+8. After changing Apps Script code, use **Deploy → Manage deployments → Edit → New version → Deploy**.
 
 ## API actions
 
@@ -57,3 +57,11 @@ loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@mai
 ```
 
 The Hub core remains at `1/MisgHubCore.lua`. The legacy `MisgHub.lua` entry also routes through the loader.
+
+## MISG user accounts
+
+The Store includes registration and login forms. Registration requires username, password, and password confirmation; the server independently checks that both password fields match. Usernames must be 3–20 letters, numbers, or underscores. Passwords must be 10–128 characters.
+
+Accounts are stored in the separate `MISG Users` sheet. Passwords are not stored as plain text; the sheet stores a per-user salt and a derived password hash. Login checks the submitted password against that hash.
+
+This is an initial account-registration/login feature for testing. It does not yet create a persistent authenticated session or securely associate store purchases and keys with a logged-in account. Do not reuse an important password here or treat this test system as production account security.

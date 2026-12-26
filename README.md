@@ -9,7 +9,7 @@ getgenv().Key = "MISG-XXXX-XXXX-XXXX"
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MISG-Loader.lua"))()
 ```
 
-The loader checks the key before loading the hub. The `MisgHub.lua` entry point also routes through key validation.
+The loader checks the key and executor HWID before loading the hub. The executor must expose `gethwid()` or `get_hwid()` and an HTTP request function. The loader sends the HWID in the API field named `hwid`.
 
 [ MISG Key Store ](store/index.html)
 

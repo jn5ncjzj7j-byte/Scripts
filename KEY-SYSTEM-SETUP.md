@@ -12,10 +12,10 @@
 1. Open the Google Sheet used for MISG keys.
 2. Open **Extensions → Apps Script**.
 3. Replace the editor contents with this repository's `worker.gs`. The Apps Script file may remain named `Code.gs`.
-4. Save, select `setupKeySheet`, click **Run**, and approve the requested permissions.
-5. Run `setupKeySheet()` again after updating the script. It creates a separate `MISG Users` tab with Username, Password Hash, Salt, Created At, and Status columns. Existing rows are preserved.\n6. Deploy as a **Web app**, set **Execute as: Me**, and **Who has access: Anyone**.
-7. Use the deployed `/exec` URL in `store/config.js` and `MISG-Loader.lua`.
-8. After changing Apps Script code, use **Deploy → Manage deployments → Edit → New version → Deploy**.
+4. Save the project. The API now creates the `MISG Key Registry` and `MISG Users` tabs and adds any missing columns automatically when they are first needed. You do not need to run `setupKeySheet()` manually.
+5. Deploy as a **Web app**, set **Execute as: Me**, and **Who has access: Anyone**.
+6. Use the deployed `/exec` URL in `store/config.js` and `MISG-Loader.lua`.
+7. After changing `worker.gs`, copy the updated code into Apps Script, then use **Deploy → Manage deployments → Edit → New version → Deploy**. GitHub changes do not automatically sync to Apps Script unless a deployment workflow is configured.
 
 ## API actions
 
@@ -60,8 +60,8 @@ The Hub core remains at `1/MisgHubCore.lua`. The legacy `MisgHub.lua` entry also
 
 ## MISG user accounts
 
-The Store includes registration and login forms. Registration requires username, password, and password confirmation; the server independently checks that both password fields match. Usernames must be 3–20 letters, numbers, or underscores. Passwords must be 10–128 characters.
+The Store has separate Login and Sign up pages. After login, the Login and Sign up navigation buttons are hidden and a Log out button is shown. The browser saves the session token in local storage and checks it with the API after refresh. Sessions expire after seven days; after expiry, the user must log in again. Registration requires username, password, and password confirmation; the server independently checks that both password fields match. Usernames must be 3–20 letters, numbers, or underscores. Passwords must be 10–128 characters.
 
 Accounts are stored in the separate `MISG Users` sheet. Passwords are not stored as plain text; the sheet stores a per-user salt and a derived password hash. Login checks the submitted password against that hash.
 
-This is an initial account-registration/login feature for testing. It does not yet create a persistent authenticated session or securely associate store purchases and keys with a logged-in account. Do not reuse an important password here or treat this test system as production account security.
+This remains a test account system, not production-grade account security. Browser local storage is accessible to scripts running on the same site, so do not reuse an important password or store sensitive information in this account.

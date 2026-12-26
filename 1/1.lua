@@ -2,7 +2,6 @@ local CoreGui = game:GetService("CoreGui")
 
 local CONFIG = {
     GuiName = "Misg_Hub",
-    MapLoaderUrl = "https://github.com/jn5ncjzj7j-byte/Scripts/raw/refs/heads/main/1/map.lua",
     DiscordLink = "https://discord.gg/dZjcYQN9xe",
     MinimumLoadingDuration = 5,
     MaximumLoadingDuration = 15,
@@ -239,15 +238,30 @@ local function setProgress(value, message)
 end
 
 local function loadMap()
-    local source = game:HttpGet(CONFIG.MapLoaderUrl, true)
+    if not game:IsLoaded() then
+        game.Loaded:Wait()
+    end
 
+    local supportedMaps = {
+        [14419907512] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/ZG.lua",
+        [4655652068] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/NT.lua",
+        [16389395869] = "https://raw.githubusercontent.com/xxqLgnd/Utilities/main/DustyTrip",
+        [537413528] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/babft.lua",
+    }
+
+    local targetScriptUrl = supportedMaps[game.PlaceId]
+    if not targetScriptUrl then
+        error("Game PlaceId (" .. tostring(game.PlaceId) .. ") is not supported in Map Manager.", 0)
+    end
+
+    local source = game:HttpGet(targetScriptUrl, true)
     if type(source) ~= "string" or source == "" then
-        error("Map loader returned an empty response", 0)
+        error("Game script returned an empty response", 0)
     end
 
     local fn, compileErr = loadstring(source)
     if not fn then
-        error(compileErr or "Failed to compile map script", 0)
+        error(compileErr or "Failed to compile game script", 0)
     end
 
     fn()

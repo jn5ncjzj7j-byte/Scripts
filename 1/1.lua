@@ -28,21 +28,59 @@ end
 
 local parent = getProtectedParent()
 local markerName = "Misg_Hub_LoadState"
-local sharedEnv
+local stateKey = "__MISG_HUB_LOAD_STATE"
+local stateContainers = {}
 
-pcall(function()
-    sharedEnv = getgenv()
-end)
-
-if type(sharedEnv) ~= "table" then
-    sharedEnv = _G
+local function addStateContainer(value)
+    if type(value) == "table" then
+        for _, item in ipairs(stateContainers) do
+            if item == value then
+                return
+            end
+        end
+        table.insert(stateContainers, value)
+    end
 end
 
-local stateKey = "__MISG_HUB_LOAD_STATE"
-local existingState = sharedEnv[stateKey]
-local existingMarker = parent:FindFirstChild(markerName)
+pcall(function()
+    addStateContainer(getgenv())
+end)
 
-if existingState == "LOADING" or existingState == "LOADED" or existingMarker then
+pcall(function()
+    addStateContainer(shared)
+end)
+
+addStateContainer(_G)
+
+local existingState
+for _, container in ipairs(stateContainers) do
+    if container[stateKey] == "LOADING" or container[stateKey] == "LOADED" then
+        existingState = container[stateKey]
+        break
+    end
+end
+
+local markerParents = {parent, CoreGui}
+pcall(function()
+    addStateContainer(gethui())
+    table.insert(markerParents, gethui())
+end)
+pcall(function()
+    table.insert(markerParents, get_hidden_gui())
+end)
+
+local existingMarker
+for _, markerParent in ipairs(markerParents) do
+    if typeof(markerParent) == "Instance" then
+        local found = markerParent:FindFirstChild(markerName)
+        if found then
+            existingMarker = found
+            break
+        end
+    end
+end
+
+if existingState or existingMarker then
     local noticeGui = create("ScreenGui", {
         Name = "Misg_Hub_DuplicateNotice",
         IgnoreGuiInset = true,
@@ -61,12 +99,13 @@ if existingState == "LOADING" or existingState == "LOADED" or existingMarker the
 
     task.wait(1)
 
+    local state = existingState or (existingMarker and existingMarker.Value) or "LOADED"
     create("TextLabel", {
         Name = "ErrorMessage",
         Position = UDim2.fromOffset(14, 14),
         Size = UDim2.new(1, -28, 0, 48),
         BackgroundTransparency = 1,
-        Text = "[ERROR] MISG Hub is already " .. ((existingState == "LOADING" or (existingMarker and existingMarker.Value == "LOADING")) and "starting" or "loaded") .. ". Duplicate launch cancelled.",
+        Text = "[ERROR] MISG Hub is already " .. (state == "LOADING" and "starting" or "loaded") .. ". Duplicate launch cancelled.",
         TextColor3 = Color3.fromRGB(255, 75, 75),
         TextSize = 14,
         Font = Enum.Font.Code,
@@ -81,7 +120,7 @@ if existingState == "LOADING" or existingState == "LOADED" or existingMarker the
         Position = UDim2.fromOffset(14, 66),
         Size = UDim2.new(1, -28, 0, 24),
         BackgroundTransparency = 1,
-        Text = "Closing in 2...",
+        Text = "",
         TextColor3 = Color3.fromRGB(225, 225, 225),
         TextSize = 14,
         Font = Enum.Font.Code,
@@ -98,14 +137,17 @@ if existingState == "LOADING" or existingState == "LOADED" or existingMarker the
     return
 end
 
-sharedEnv[stateKey] = "LOADING"
+for _, container in ipairs(stateContainers) do
+    pcall(function()
+        container[stateKey] = "LOADING"
+    end)
+end
 
 local loadMarker = create("StringValue", {
     Name = markerName,
     Value = "LOADING",
     Parent = parent,
 })
-
 local gui = create("ScreenGui", {
     Name = CONFIG.GuiName,
     IgnoreGuiInset = true,
@@ -275,10 +317,18 @@ gui:Destroy()
 
 local ok, err = pcall(loadMap)
 if ok then
-    sharedEnv[stateKey] = "LOADED"
+    for _, container in ipairs(stateContainers) do
+        pcall(function()
+            container[stateKey] = "LOADED"
+        end)
+    end
     loadMarker.Value = "LOADED"
 else
-    sharedEnv[stateKey] = nil
+    for _, container in ipairs(stateContainers) do
+        pcall(function()
+            container[stateKey] = nil
+        end)
+    end
     loadMarker:Destroy()
     warn("MISG Loader Error: " .. tostring(err))
 end

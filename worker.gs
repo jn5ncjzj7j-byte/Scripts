@@ -30,7 +30,7 @@ function setupKeySheet() {
 function doGet(e) {
   const action = e && e.parameter ? String(e.parameter.action || "") : "";
   if (action === "plans") return output({ ok: true, plans: PLANS });
-  return output({ ok: true, service: "MISG Key API", actions: ["plans", "buy", "validate"] });
+  return output({ ok: true, service: "MISG Key API", actions: ["plans", "buy", "validate", "resetHwid"] });
 }
 
 function doPost(e) {
@@ -40,17 +40,16 @@ function doPost(e) {
   } catch (error) {
     return output({ ok: false, error: "Invalid JSON request." });
   }
-
   const action = String(body.action || "");
   if (action === "buy") return buyKey(body);
   if (action === "validate") return validateKey(body);
+  if (action === "resetHwid") return resetHwid(body);
   return output({ ok: false, error: "Unknown action." });
 }
 
 function buyKey(body) {
   const plan = PLANS.find(item => item.id === String(body.planId || ""));
   if (!plan) return output({ ok: false, error: "Unknown plan." });
-
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
@@ -58,7 +57,6 @@ function buyKey(body) {
     const headers = getHeaders(sheet);
     let key = createKey();
     while (findRow(sheet, headers.Key, key)) key = createKey();
-
     const row = new Array(sheet.getLastColumn()).fill("");
     row[headers.Key - 1] = key;
     row[headers.Status - 1] = "ACTIVE";
@@ -66,12 +64,7 @@ function buyKey(body) {
     row[headers["Created At"] - 1] = new Date();
     row[headers.Notes - 1] = "Plan: " + plan.name + "; Duration: " + plan.months + " month(s); test mode";
     sheet.appendRow(row);
-    return output({
-      ok: true,
-      key: key,
-      plan: plan,
-      message: "Test key generated. No payment was taken."
-    });
+    return output({ ok: true, key: key, plan: plan, message: "Test key generated. No payment was taken." });
   } catch (error) {
     return output({ ok: false, error: error.message || "Could not create key." });
   } finally {
@@ -81,11 +74,10 @@ function buyKey(body) {
 
 function validateKey(body) {
   const key = String(body.key || "").trim().toUpperCase();
-  const accountId = String(body.accountId || "").trim();
-  if (!/^MISG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(key) || !/^\d{1,20}$/.test(accountId)) {
-    return output({ ok: false, error: "Invalid key or Roblox account." });
+  const hwid = String(body.hwid || "").trim();
+  if (!/^MISG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(key) || !hwid || hwid.length > 256) {
+    return output({ ok: false, error: "Invalid key or HWID." });
   }
-
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(10000);
@@ -93,45 +85,67 @@ function validateKey(body) {
     const headers = getHeaders(sheet);
     const rowNumber = findRow(sheet, headers.Key, key);
     if (!rowNumber) return output({ ok: false, error: "Key not found." });
-
     const row = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
-    const status = String(row[headers.Status - 1] || "").toUpperCase();
-    if (status !== "ACTIVE") return output({ ok: false, error: "Key is disabled or expired." });
-
-    const linkedAccount = String(row[headers.HWID - 1] || "");
-    if (linkedAccount && linkedAccount !== accountId) {
-      return output({ ok: false, error: "This key is already linked to another Roblox account." });
+    if (String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") {
+      return output({ ok: false, error: "Key is disabled or expired." });
     }
-
+    const linkedHwid = String(row[headers.HWID - 1] || "").trim();
+    if (linkedHwid && linkedHwid !== hwid) {
+      return output({ ok: false, error: "This key is already linked to another device. Reset HWID to move it." });
+    }
     const notes = String(row[headers.Notes - 1] || "");
     const monthsMatch = notes.match(/Duration:\s*(\d+)\s*month/i);
     const months = monthsMatch ? Number(monthsMatch[1]) : 1;
     const now = new Date();
     let activatedAt = row[headers["Activated At"] - 1];
     let expiresAt = row[headers["Expires At"] - 1];
-
     if (!activatedAt) {
       activatedAt = now;
       expiresAt = addMonths(now, months);
-      sheet.getRange(rowNumber, headers.HWID).setValue(accountId);
+      sheet.getRange(rowNumber, headers.HWID).setValue(hwid);
       sheet.getRange(rowNumber, headers["Activated At"]).setValue(activatedAt);
       sheet.getRange(rowNumber, headers["Expires At"]).setValue(expiresAt);
+    } else if (!linkedHwid) {
+      sheet.getRange(rowNumber, headers.HWID).setValue(hwid);
     }
-
     if (expiresAt && now.getTime() >= new Date(expiresAt).getTime()) {
       sheet.getRange(rowNumber, headers.Status).setValue("EXPIRED");
       return output({ ok: false, error: "Key expired.", expiresAt: new Date(expiresAt).toISOString() });
     }
-
     return output({
       ok: true,
       status: "VALID",
       plan: notes.match(/Plan:\s*([^;]+)/i)?.[1] || "Basic",
       expiresAt: new Date(expiresAt).toISOString(),
-      accountId: linkedAccount || accountId
+      hwidLinked: true
     });
   } catch (error) {
     return output({ ok: false, error: error.message || "Key validation failed." });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function resetHwid(body) {
+  const key = String(body.key || "").trim().toUpperCase();
+  if (!/^MISG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(key)) {
+    return output({ ok: false, error: "Enter a valid MISG key." });
+  }
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const sheet = getKeySheet();
+    const headers = getHeaders(sheet);
+    const rowNumber = findRow(sheet, headers.Key, key);
+    if (!rowNumber) return output({ ok: false, error: "Key not found." });
+    const status = String(sheet.getRange(rowNumber, headers.Status).getValue() || "").toUpperCase();
+    if (status !== "ACTIVE") return output({ ok: false, error: "Only active keys can reset HWID." });
+    const previousHwid = String(sheet.getRange(rowNumber, headers.HWID).getValue() || "").trim();
+    if (!previousHwid) return output({ ok: true, message: "This key is not linked to a device yet." });
+    sheet.getRange(rowNumber, headers.HWID).clearContent();
+    return output({ ok: true, message: "HWID reset. The next successful activation will link the new device. Expiration is unchanged." });
+  } catch (error) {
+    return output({ ok: false, error: error.message || "Could not reset HWID." });
   } finally {
     lock.releaseLock();
   }

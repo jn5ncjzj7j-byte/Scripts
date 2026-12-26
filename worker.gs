@@ -94,8 +94,14 @@ function buyKey(body) {
 function validateKey(body) {
   const key = String(body.key || "").trim().toUpperCase();
   const hwid = String(body.hwid || "").trim();
-  if (!/^MISG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(key) || !hwid || hwid.length > 256) {
-    return output({ ok: false, error: "Invalid key or HWID." });
+  if (!/^MISG-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(key)) {
+    return output({ ok: false, error: "Invalid key format. Expected MISG-XXXX-XXXX-XXXX." });
+  }
+  if (!hwid) {
+    return output({ ok: false, error: "Executor HWID was not received. The executor may not expose a supported HWID getter." });
+  }
+  if (hwid.length > 256) {
+    return output({ ok: false, error: "Executor HWID is too long (" + hwid.length + " characters; maximum 256)." });
   }
   const lock = LockService.getScriptLock();
   try {

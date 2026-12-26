@@ -370,7 +370,10 @@ local keyValid, keyMessage = validateKey()
 if not keyValid then
     log("ERROR", keyMessage)
     setProgress(0, "KEY VERIFICATION FAILED")
-    task.wait(2)
+    for seconds = 2, 1, -1 do
+        setProgress((3 - seconds) / 2, "CLOSING IN " .. tostring(seconds) .. "s")
+        task.wait(1)
+    end
     gui:Destroy()
     for _, container in ipairs(stateContainers) do
         pcall(function()

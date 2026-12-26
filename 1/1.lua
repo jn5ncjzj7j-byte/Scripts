@@ -4,7 +4,8 @@ local CONFIG = {
     GuiName = "Misg_Hub",
     MapLoaderUrl = "https://github.com/jn5ncjzj7j-byte/Scripts/raw/refs/heads/main/1/map.lua",
     DiscordLink = "https://discord.gg/dZjcYQN9xe",
-    LoadingDuration = 15,
+    MinimumLoadingDuration = 5,
+    MaximumLoadingDuration = 15,
 }
 
 local function create(className, props, children)
@@ -145,35 +146,25 @@ log("VALID", "Loading interface session")
 setProgress(0, "STARTING")
 
 local stages = {
-    {at = 0.4, kind = "VALID", text = "Terminal session is active"},
-    {at = 0.9, kind = "VALID", text = "Checking game session information"},
-    {at = 1.4, kind = "VALID", text = "Preparing startup environment"},
-    {at = 1.9, kind = "WARNING", text = "Waiting for initialization window"},
-    {at = 2.4, kind = "VALID", text = "Checking Lua execution environment"},
-    {at = 2.9, kind = "VALID", text = "Preparing map manager request"},
-    {at = 3.4, kind = "VALID", text = "Checking source configuration"},
-    {at = 3.9, kind = "VALID", text = "Preparing runtime modules"},
-    {at = 4.4, kind = "VALID", text = "Verifying startup parameters"},
-    {at = 4.9, kind = "WARNING", text = "Map execution is paused until loading completes"},
-    {at = 5.4, kind = "VALID", text = "Preparing terminal output"},
-    {at = 5.9, kind = "VALID", text = "Checking game session state"},
-    {at = 6.4, kind = "VALID", text = "Preparing map loader handoff"},
-    {at = 6.9, kind = "VALID", text = "Maintaining startup session"},
-    {at = 7.4, kind = "VALID", text = "Checking initialization settings"},
-    {at = 7.9, kind = "WARNING", text = "Remote map code has not started yet"},
-    {at = 8.4, kind = "VALID", text = "Preparing final startup checks"},
-    {at = 8.9, kind = "VALID", text = "Verifying loader configuration"},
-    {at = 9.4, kind = "VALID", text = "Keeping loading screen active"},
-    {at = 9.9, kind = "VALID", text = "Preparing completion report"},
-    {at = 10.4, kind = "VALID", text = "Checking startup readiness"},
-    {at = 10.9, kind = "WARNING", text = "Map loader will start after this screen closes"},
-    {at = 11.4, kind = "VALID", text = "Finalizing terminal session"},
-    {at = 11.9, kind = "VALID", text = "Preparing progress completion"},
-    {at = 12.4, kind = "VALID", text = "Checking final status"},
-    {at = 12.9, kind = "VALID", text = "Preparing interface shutdown"},
-    {at = 13.4, kind = "VALID", text = "Startup display is nearly complete"},
-    {at = 13.9, kind = "VALID", text = "Completing final checks"},
-    {at = 14.4, kind = "VALID", text = "Ready to start map loader"},
+    {at = 0.25, kind = "VALID", text = "Terminal session is active"},
+    {at = 0.5, kind = "VALID", text = "Checking game session information"},
+    {at = 0.75, kind = "VALID", text = "Preparing startup environment"},
+    {at = 1.0, kind = "WARNING", text = "Map execution is paused until loading completes"},
+    {at = 1.25, kind = "VALID", text = "Checking Lua execution environment"},
+    {at = 1.5, kind = "VALID", text = "Preparing map manager request"},
+    {at = 1.75, kind = "VALID", text = "Checking source configuration"},
+    {at = 2.0, kind = "VALID", text = "Preparing runtime modules"},
+    {at = 2.25, kind = "VALID", text = "Verifying startup parameters"},
+    {at = 2.5, kind = "WARNING", text = "Remote map code has not started yet"},
+    {at = 2.75, kind = "VALID", text = "Preparing terminal output"},
+    {at = 3.0, kind = "VALID", text = "Checking game session state"},
+    {at = 3.25, kind = "VALID", text = "Preparing map loader handoff"},
+    {at = 3.5, kind = "VALID", text = "Maintaining startup session"},
+    {at = 3.75, kind = "VALID", text = "Checking initialization settings"},
+    {at = 4.0, kind = "VALID", text = "Preparing final startup checks"},
+    {at = 4.25, kind = "VALID", text = "Verifying loader configuration"},
+    {at = 4.5, kind = "VALID", text = "Preparing completion report"},
+    {at = 4.75, kind = "VALID", text = "Ready to start map loader"},
 }
 
 local startTime = os.clock()
@@ -189,12 +180,12 @@ while true do
     end
 
     if elapsed - lastProgressUpdate >= 0.05 then
-        local percent = math.clamp(elapsed / CONFIG.LoadingDuration, 0, 1)
-        setProgress(percent, "PREPARING  " .. tostring(math.floor(percent * 100)) .. "%  " .. string.format("%.1f", elapsed) .. "s / 15.0s")
+        local percent = math.clamp(elapsed / CONFIG.MinimumLoadingDuration, 0, 1)
+        setProgress(percent, "PREPARING  " .. tostring(math.floor(percent * 100)) .. "%  " .. string.format("%.1f", elapsed) .. "s / 5.0s")
         lastProgressUpdate = elapsed
     end
 
-    if elapsed >= CONFIG.LoadingDuration then
+    if elapsed >= CONFIG.MinimumLoadingDuration or elapsed >= CONFIG.MaximumLoadingDuration then
         break
     end
 

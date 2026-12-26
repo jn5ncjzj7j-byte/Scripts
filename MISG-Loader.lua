@@ -22,13 +22,33 @@ if not player then
 end
 
 local httpRequest = request or http_request
-if not httpRequest and syn then
+if not httpRequest and syn and type(syn.request) == "function" then
     httpRequest = syn.request
+end
+if not httpRequest and http and type(http.request) == "function" then
+    httpRequest = http.request
 end
 if type(httpRequest) ~= "function" then
     stop("This executor does not provide an HTTP request function.")
 end
 
+local deviceHwid = nil
+local hwidFunctions = {gethwid, get_hwid}
+for _, getHwid in ipairs(hwidFunctions) do
+    if type(getHwid) == "function" then
+        local hwidOk, value = pcall(getHwid)
+        if hwidOk and value ~= nil and tostring(value) ~= "" then
+            deviceHwid = tostring(value)
+            break
+        end
+    end
+end
+
+if not deviceHwid then
+    stop("This executor does not expose gethwid() or get_hwid(). Use an executor that provides a device HWID.")
+end
+
+local httpService = game:GetService("HttpService")
 local ok, response = pcall(function()
     return httpRequest({
         Url = CONFIG.ApiUrl,
@@ -36,10 +56,10 @@ local ok, response = pcall(function()
         Headers = {
             ["Content-Type"] = "application/json"
         },
-        Body = game:GetService("HttpService"):JSONEncode({
+        Body = httpService:JSONEncode({
             action = "validate",
             key = key,
-            accountId = tostring(player.UserId)
+            hwid = deviceHwid
         })
     })
 end)
@@ -48,17 +68,17 @@ if not ok or type(response) ~= "table" then
     stop("Could not contact the MISG key server.")
 end
 
-local statusCode = tonumber(response.StatusCode or response.Status or 0)
+local statusCode = tonumber(response.StatusCode or response.Status or response.status_code or response.status or 0)
 local body
 local decoded, result = pcall(function()
-    return game:GetService("HttpService"):JSONDecode(response.Body or "")
+    return httpService:JSONDecode(response.Body or response.body or "")
 end)
 if decoded then
     body = result
 end
 
 if statusCode < 200 or statusCode >= 300 or type(body) ~= "table" or body.ok ~= true then
-    stop(type(body) == "table" and body.error or "Key verification failed.")
+    stop(type(body) == "table" and body.error or ("Key verification failed. HTTP status: " .. tostring(statusCode)))
 end
 
 local loaded, loadError = pcall(function()

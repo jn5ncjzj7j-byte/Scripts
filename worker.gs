@@ -177,14 +177,14 @@ function registerUser(body) {
   if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return output({ ok: false, error: "Username must be 3–20 characters using letters, numbers, or underscores." });
   if (password.length < 10 || password.length > 128) return output({ ok: false, error: "Password must be 10–128 characters." });
   if (password !== confirmPassword) return output({ ok: false, error: "Passwords do not match." });
+  const salt = Utilities.getUuid() + Utilities.getUuid();
+  const hash = hashPasswordV2(password, salt);
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(2000);
     const sheet = getUsersSheet();
     const headers = getUserHeaders(sheet);
     if (findUsernameRow(sheet, headers.Username, username)) return output({ ok: false, error: "That username is already registered." });
-    const salt = Utilities.getUuid() + Utilities.getUuid();
-    const hash = hashPassword(password, salt);
     const row = new Array(sheet.getLastColumn()).fill("");
     row[headers.Username - 1] = username;
     row[headers["Password Hash"] - 1] = hash;

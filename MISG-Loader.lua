@@ -1,5 +1,5 @@
 local CONFIG = {
-    ApiUrl = "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/validate",
+    ApiUrl = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
     HubUrl = "https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/1/MisgHubCore.lua"
 }
 
@@ -16,8 +16,7 @@ if key == "" or key == "nil" then
     stop("Key is missing. Set getgenv().Key before running the loader.")
 end
 
-local players = game:GetService("Players")
-local player = players.LocalPlayer
+local player = game:GetService("Players").LocalPlayer
 if not player then
     stop("Roblox player is not ready.")
 end
@@ -38,6 +37,7 @@ local ok, response = pcall(function()
             ["Content-Type"] = "application/json"
         },
         Body = game:GetService("HttpService"):JSONEncode({
+            action = "validate",
             key = key,
             accountId = tostring(player.UserId)
         })

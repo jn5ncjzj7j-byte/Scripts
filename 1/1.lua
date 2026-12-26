@@ -252,6 +252,122 @@ local function loadMap()
 
     fn()
 end
+local function getKeyValue()
+    local key = ""
+    pcall(function()
+        key = tostring(getgenv().Key or "")
+    end)
+    return key
+end
+
+local function getDeviceHwid()
+    local candidates = {}
+    if type(gethwid) == "function" then
+        table.insert(candidates, gethwid)
+    end
+    if type(get_hwid) == "function" then
+        table.insert(candidates, get_hwid)
+    end
+    for _, getter in ipairs(candidates) do
+        local ok, value = pcall(getter)
+        if ok and value ~= nil and tostring(value) ~= "" then
+            return tostring(value)
+        end
+    end
+    return nil
+end
+
+local function getHttpRequest()
+    if type(request) == "function" then
+        return request
+    end
+    if type(http_request) == "function" then
+        return http_request
+    end
+    if syn and type(syn.request) == "function" then
+        return syn.request
+    end
+    if http and type(http.request) == "function" then
+        return http.request
+    end
+    return nil
+end
+
+local function validateKey()
+    local key = getKeyValue()
+    if key == "" or key == "nil" then
+        return false, "Key is missing. Set getgenv().Key before running MISG Hub."
+    end
+
+    local hwid = getDeviceHwid()
+    if not hwid then
+        return false, "This executor does not expose a supported device HWID function."
+    end
+
+    local httpRequest = getHttpRequest()
+    if not httpRequest then
+        return false, "This executor does not provide an HTTP request function."
+    end
+
+    local httpService = game:GetService("HttpService")
+    local requestOk, response = pcall(function()
+        return httpRequest({
+            Url = "https://script.google.com/macros/s/AKfycbzrYDugLBx_-btbOOn9QC0sn69mZdLy36ciwA0Zm-qVy6fImTE9Qltd-HEXMAY8wuo_/exec",
+            Method = "POST",
+            Redirect = true,
+            FollowRedirects = true,
+            Headers = {
+                ["Content-Type"] = "application/json"
+            },
+            Body = httpService:JSONEncode({
+                action = "validate",
+                key = key,
+                hwid = hwid
+            })
+        })
+    end)
+
+    if not requestOk or type(response) ~= "table" then
+        return false, "Could not contact the MISG key server: " .. tostring(response)
+    end
+
+    local statusCode = tonumber(response.StatusCode or response.Status or response.status_code or response.status or 0)
+    local responseBody = response.Body or response.body or response.ResponseBody or ""
+    local decodeOk, body = pcall(function()
+        return httpService:JSONDecode(responseBody)
+    end)
+
+    if not decodeOk or type(body) ~= "table" then
+        return false, "The key server returned an unreadable response (HTTP " .. tostring(statusCode) .. ")."
+    end
+
+    if body.ok ~= true then
+        return false, tostring(body.error or "Key verification failed.")
+    end
+
+    if statusCode ~= 0 and (statusCode < 200 or statusCode >= 300) then
+        return false, "Key server returned HTTP " .. tostring(statusCode) .. "."
+    end
+
+    return true, "Key verified. Plan: " .. tostring(body.plan or "Active")
+end
+
+local keyValid, keyMessage = validateKey()
+if not keyValid then
+    log("ERROR", keyMessage)
+    setProgress(0, "KEY VERIFICATION FAILED")
+    task.wait(2)
+    gui:Destroy()
+    for _, container in ipairs(stateContainers) do
+        pcall(function()
+            container[stateKey] = nil
+        end)
+    end
+    loadMarker:Destroy()
+    return
+end
+
+log("VALID", keyMessage)
 log("VALID", "MISG HUB BOOT TERMINAL")
 log("VALID", "Build channel: MAIN")
 log("VALID", "Initializing startup environment")

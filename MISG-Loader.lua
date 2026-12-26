@@ -1,6 +1,6 @@
 local CONFIG = {
     ApiUrl = "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev/api/validate",
-    HubUrl = "https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MisgHub.lua"
+    HubUrl = "https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/1/MisgHubCore.lua"
 }
 
 local function stop(message)

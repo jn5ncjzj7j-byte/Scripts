@@ -60,6 +60,7 @@ function doPost(e) {
   if (action === "register") return registerUser(body);
   if (action === "login") return loginUser(body);
   if (action === "session") return sessionStatus(body);
+  if (action === "logout") return logoutUser(body);
   if (action === "history") return getPurchaseHistory(body);
   return output({ ok: false, error: "Unknown action." });
 }
@@ -251,6 +252,23 @@ function getSessionAccount(token) {
     return { username: String(row[headers.Username - 1]) };
   }
   return null;
+}
+
+function logoutUser(body) {
+  const token = String(body.sessionToken || "").trim();
+  if (!token) return output({ ok: true });
+  const sheet = getUsersSheet();
+  const headers = getUserHeaders(sheet);
+  if (sheet.getLastRow() >= 2) {
+    const rows = sheet.getRange(2, headers["Session Token"], sheet.getLastRow() - 1, 1).getValues();
+    const index = rows.findIndex(row => String(row[0] || "") === token);
+    if (index >= 0) {
+      const rowNumber = index + 2;
+      sheet.getRange(rowNumber, headers["Session Token"]).clearContent();
+      sheet.getRange(rowNumber, headers["Session Expires At"]).clearContent();
+    }
+  }
+  return output({ ok: true, message: "Logged out." });
 }
 
 function sessionStatus(body) {

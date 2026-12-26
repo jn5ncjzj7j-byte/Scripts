@@ -59,9 +59,12 @@ if existingState == "LOADING" or existingState == "LOADED" or existingMarker the
         Parent = noticeGui,
     })
 
+    task.wait(1)
+
     create("TextLabel", {
+        Name = "ErrorMessage",
         Position = UDim2.fromOffset(14, 14),
-        Size = UDim2.new(1, -28, 0, 72),
+        Size = UDim2.new(1, -28, 0, 48),
         BackgroundTransparency = 1,
         Text = "[ERROR] MISG Hub is already " .. ((existingState == "LOADING" or (existingMarker and existingMarker.Value == "LOADING")) and "starting" or "loaded") .. ". Duplicate launch cancelled.",
         TextColor3 = Color3.fromRGB(255, 75, 75),
@@ -73,7 +76,24 @@ if existingState == "LOADING" or existingState == "LOADED" or existingMarker the
         Parent = noticeScreen,
     })
 
-    task.wait(2)
+    local countdown = create("TextLabel", {
+        Name = "ClosingCountdown",
+        Position = UDim2.fromOffset(14, 66),
+        Size = UDim2.new(1, -28, 0, 24),
+        BackgroundTransparency = 1,
+        Text = "Closing in 2...",
+        TextColor3 = Color3.fromRGB(225, 225, 225),
+        TextSize = 14,
+        Font = Enum.Font.Code,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Parent = noticeScreen,
+    })
+
+    for seconds = 2, 1, -1 do
+        countdown.Text = "Closing in " .. tostring(seconds) .. "..."
+        task.wait(1)
+    end
+
     noticeGui:Destroy()
     return
 end

@@ -47,4 +47,4 @@ The key is bound to the first Roblox account that activates it. This implementat
 - Anyone who can access the demo store can generate test keys.
 - This is not production payment infrastructure.
 - Protect the Worker with rate limits and an admin-only key-management route before any public paid launch.
-- The existing `MisgHub.lua` remains unchanged; direct execution of that old URL does not run the new key check. Use `MISG-Loader.lua` as the entry point.
+- The original Hub code is stored at `1/MisgHubCore.lua`. Both `MisgHub.lua` and `MISG-Loader.lua` now route through key validation.

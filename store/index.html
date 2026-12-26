@@ -49,6 +49,13 @@ function setLoggedIn(username){
   document.getElementById("logoutButton").style.display=accountUsername?"inline-block":"none";
   document.getElementById("accountStatus").textContent=accountUsername?"LOGGED IN · "+accountUsername:"KEY STORE · TEST MODE";
   document.getElementById("history").style.display=accountUsername?"block":"none";
+  document.getElementById("loginPage").style.display=accountUsername?"none":"";
+  document.getElementById("signupPage").style.display=accountUsername?"none":"";
+}
+async function logout(){
+  const token=sessionToken;
+  try{if(token)await post({action:"logout",sessionToken:token})}catch(error){}
+  clearSession();
 }
 function clearSession(){
   sessionToken="";
@@ -78,6 +85,7 @@ async function restoreSession(){
   }
 }
 function showPage(name){
+  if((name==="login"||name==="signup")&&sessionToken)name="buy";
   if((name==="buy"||name==="history")&&!sessionToken){name="login";const msg=document.getElementById("loginMessage");msg.className="error";msg.textContent="Please log in to access this page.";}
   currentPage=name;
   document.querySelectorAll(".page").forEach(page=>page.classList.toggle("active",page.id===name+"Page"));
@@ -87,7 +95,7 @@ function showPage(name){
 document.querySelectorAll(".nav button").forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
 document.getElementById("openSignup").addEventListener("click",event=>{event.preventDefault();showPage("signup")});
 document.getElementById("openLogin").addEventListener("click",event=>{event.preventDefault();showPage("login")});
-document.getElementById("logoutButton").addEventListener("click",clearSession);
+document.getElementById("logoutButton").addEventListener("click",logout);
 async function post(data){
   const response = await fetch(api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(data)});
   const result = await response.json();

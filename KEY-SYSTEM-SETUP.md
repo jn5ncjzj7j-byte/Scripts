@@ -2,51 +2,58 @@
 
 ## Included files
 
-- `store/index.html`: dark test store.
-- `store/config.js`: Google Apps Script Web App URL for the store.
+- `store/index.html`: key store with a ready-to-copy loader script and HWID reset form.
+- `store/config.js`: Google Apps Script Web App URL.
 - `worker.gs`: Google Apps Script API backed by a Google Sheet.
-- `MISG-Loader.lua`: validates the key and Roblox account before loading the Hub core.
+- `MISG-Loader.lua`: validates the key and executor device identifier before loading the Hub core.
 
-## Set up Google Sheets and Apps Script
+## Google Sheets and Apps Script setup
 
-1. Create or open the Google Sheet that will store MISG keys.
-2. In that sheet, open **Extensions → Apps Script**.
-3. Replace the editor contents with the full contents of `worker.gs` from this repository. The filename in Apps Script can remain `Code.gs`; Google Apps Script does not require the file to be named `worker.gs`.
-4. Save the project.
-5. Select `setupKeySheet` in the function selector and click **Run** once. Approve the Google permissions. This creates or completes the `MISG Key Registry` tab and its required columns. Existing rows are preserved.
-6. Open **Deploy → New deployment**.
-7. Select **Web app**. Set **Execute as** to **Me**. Set access to **Anyone** so the Roblox loader and store can call the API.
-8. Deploy and copy the Web App URL ending in `/exec`.
-9. Replace `YOUR_DEPLOYMENT_ID` in both `store/config.js` and `MISG-Loader.lua` with the deployment URL. Use the complete URL, for example `https://script.google.com/macros/s/DEPLOYMENT_ID/exec`.
-10. If you change the Apps Script code later, create a new version through **Deploy → Manage deployments → Edit → New version → Deploy**.
+1. Open the Google Sheet used for MISG keys.
+2. Open **Extensions → Apps Script**.
+3. Replace the editor contents with this repository's `worker.gs`. The Apps Script file may remain named `Code.gs`.
+4. Save, select `setupKeySheet`, click **Run**, and approve the requested permissions.
+5. Deploy as a **Web app**, set **Execute as: Me**, and **Who has access: Anyone**.
+6. Use the deployed `/exec` URL in `store/config.js` and `MISG-Loader.lua`.
+7. After changing Apps Script code, use **Deploy → Manage deployments → Edit → New version → Deploy**.
 
 ## API actions
 
-- `GET ?action=plans` returns Basic, Plus, and Ultimate.
-- `POST` with `{"action":"buy","planId":"basic"}` generates a test key.
-- `POST` with `{"action":"validate","key":"MISG-XXXX-XXXX-XXXX","accountId":"RobloxUserId"}` validates and activates a key.
+- `GET ?action=plans`: returns the available test plans.
+- `POST {"action":"buy","planId":"basic"}`: generates a test key.
+- `POST {"action":"validate","key":"MISG-XXXX-XXXX-XXXX","hwid":"executor-id"}`: activates and validates a key.
+- `POST {"action":"resetHwid","key":"MISG-XXXX-XXXX-XXXX"}`: clears the device binding for an active key.
 
-## Test plans
+## Plans
 
 - Basic: 1 month.
 - Plus: 3 months.
 - Ultimate: 6 months.
 
-Expiration begins at first successful activation. The first Roblox UserId to activate a key is stored in the sheet's `HWID` column for compatibility with the original sheet layout. This is an account binding, not a physical device hardware ID.
+Expiration begins on first successful activation. Resetting the HWID does not restart or extend the expiration date.
 
-## Test-mode limits and security
+## Device binding
 
-- The store's Buy button generates test keys and does not charge money.
-- Anyone who can access the public test store can generate test keys. Do not use this public endpoint as a paid store.
-- The Web App is public so the loader can validate keys. Do not add private secrets to client-side code.
-- Google Apps Script ContentService responses and cross-origin browser requests can behave differently across browsers. Verify the deployed store in a browser after setting the URL. The Roblox loader also needs to be tested with the deployed Web App URL.
-- This implementation does not process real payments or provide production-grade abuse prevention.
+The intended loader reads the executor-provided `gethwid()` or `get_hwid()` value. The first successful activation stores that value in the sheet's `HWID` column. A different value is rejected until HWID is reset.
 
-## Run the loader
+This is an executor-provided identifier, not a Roblox-issued or independently verified physical hardware ID. Availability and stability depend on the executor. The identifier is sent to the Apps Script endpoint and stored in the key spreadsheet.
+
+## Reset security
+
+The reset endpoint accepts the key as its authorization. Anyone who obtains a key can reset its device binding, so users must keep keys private. Reset only clears the HWID; it does not change the plan, activation date, or expiration date.
+
+## Test-mode limits
+
+- The Buy button creates test keys and does not charge money.
+- The public test store allows visitors to generate keys.
+- This is a development system, not a real payment or production-grade licensing service.
+- Test the deployed web app with a real browser and supported executor before relying on it.
+
+## Loader
 
 ```lua
 getgenv().Key = "MISG-XXXX-XXXX-XXXX"
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MISG-Loader.lua"))()
 ```
 
-The original Hub core remains at `1/MisgHubCore.lua`. Both the main loader and the legacy `MisgHub.lua` entry route through key validation.
+The Hub core remains at `1/MisgHubCore.lua`. The legacy `MisgHub.lua` entry also routes through the loader.

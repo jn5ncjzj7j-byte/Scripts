@@ -32,10 +32,6 @@ https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/Misg-codeEditor.lua
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/Misg-codeEditor.lua"))()
 ```
 
-### JavaScript
-- [MonkeyType PC](https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/JS/MonkeyTypePC.js)
-- [MonkeyType Mobile](https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/JS/MonkeyTypeMobile)
-
 # Javascript
 [MonkeyType Pc](https://github.com/jn5ncjzj7j-byte/Scripts/blob/main/JS/MonkeyTypePC.js)
 

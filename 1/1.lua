@@ -4,7 +4,8 @@ local CONFIG = {
     GuiName = "Misg_Hub",
     MapLoaderUrl = "https://github.com/jn5ncjzj7j-byte/Scripts/raw/refs/heads/main/1/map.lua",
     DiscordLink = "https://discord.gg/dZjcYQN9xe",
-    LoadingDuration = 5,
+    MinLoadingDuration = 10,
+    MaxLoadingDuration = 90,
 }
 
 local function create(className, props, children)
@@ -146,42 +147,85 @@ task.spawn(function()
 end)
 
 local stages = {
-    {at = 0.7, kind = "VALID", text = "Connection established"},
-    {at = 1.4, kind = "VALID", text = "Downloading map loader"},
-    {at = 2.2, kind = "WARNING", text = "Preparing runtime modules"},
-    {at = 3.1, kind = "VALID", text = "Verifying startup components"},
-    {at = 4.1, kind = "VALID", text = "Finishing initialization"},
+    {at = 0.5, kind = "VALID", text = "Terminal session established"},
+    {at = 1.2, kind = "VALID", text = "Checking Roblox runtime environment"},
+    {at = 2.0, kind = "VALID", text = "Resolving current game PlaceId"},
+    {at = 2.8, kind = "WARNING", text = "Opening secure source connection"},
+    {at = 3.6, kind = "VALID", text = "Requesting MISG map manager"},
+    {at = 4.4, kind = "VALID", text = "Map manager source received"},
+    {at = 5.2, kind = "VALID", text = "Compiling map manager"},
+    {at = 6.0, kind = "WARNING", text = "Waiting for game assets and runtime readiness"},
+    {at = 7.0, kind = "VALID", text = "Checking supported map configuration"},
+    {at = 8.0, kind = "VALID", text = "Starting selected map module"},
+    {at = 9.0, kind = "VALID", text = "Executing map initialization sequence"},
 }
 
 local startTime = os.clock()
 local nextStage = 1
+local spinnerFrames = {"|", "/", "-", "\\"}
+local spinnerIndex = 1
+local lastHeartbeat = 0
+local lastProgressUpdate = 0
 
-while os.clock() - startTime < CONFIG.LoadingDuration do
+log("VALID", "MISG Hub bootstrap sequence started")
+log("VALID", "Target: " .. tostring(game.PlaceId))
+log("VALID", "Mode: map manager")
+log("WARNING", "Please keep this session open while initialization runs")
+
+while true do
     local elapsed = os.clock() - startTime
-    setProgress(elapsed / CONFIG.LoadingDuration, "DOWNLOADING")
-    
+
     while nextStage <= #stages and elapsed >= stages[nextStage].at do
         log(stages[nextStage].kind, stages[nextStage].text)
         nextStage += 1
     end
 
-    if loadFinished and not loadSucceeded then
-        log("ERROR", "Map loader failed: " .. tostring(loadError))
-        log("WARNING", "Discord: " .. CONFIG.DiscordLink)
+    if elapsed - lastProgressUpdate >= 0.12 then
+        spinnerIndex = (spinnerIndex % #spinnerFrames) + 1
+        local seconds = math.floor(elapsed)
+        local activity = loadFinished and "FINALIZING" or "INITIALIZING"
+        progress.Text = "[" .. spinnerFrames[spinnerIndex] .. "] " .. activity .. "  " .. seconds .. "s elapsed"
+        lastProgressUpdate = elapsed
+    end
+
+    if elapsed - lastHeartbeat >= 2.5 then
+        if loadFinished then
+            if loadSucceeded then
+                log("VALID", "Map manager returned control successfully")
+            else
+                log("ERROR", "Map initialization failed: " .. tostring(loadError))
+                log("WARNING", "Support: " .. CONFIG.DiscordLink)
+            end
+        else
+            log("WARNING", "Still waiting for map initialization to finish (" .. math.floor(elapsed) .. "s)")
+        end
+        lastHeartbeat = elapsed
+    end
+
+    if loadFinished and elapsed >= CONFIG.MinLoadingDuration then
         break
     end
 
-    task.wait(0.03)
+    if elapsed >= CONFIG.MaxLoadingDuration then
+        log("ERROR", "Initialization exceeded the 90-second display limit")
+        log("WARNING", "The map task may still be running in the background")
+        log("WARNING", "Support: " .. CONFIG.DiscordLink)
+        break
+    end
+
+    task.wait(0.05)
 end
 
 if loadFinished and loadSucceeded then
-    log("VALID", "MISG startup completed")
-elseif not loadFinished then
-    log("WARNING", "Loading screen time complete; map script continues in background")
+    log("VALID", "MISG startup completed successfully")
+    progress.Text = "[OK] COMPLETE  " .. math.floor(os.clock() - startTime) .. "s"
+elseif loadFinished then
+    progress.Text = "[FAIL] INITIALIZATION FAILED"
+else
+    progress.Text = "[WARN] WAITING LIMIT REACHED"
 end
 
-setProgress(1, "COMPLETE")
-task.wait(0.08)
+task.wait(1)
 gui:Destroy()
 
 if loadFinished and not loadSucceeded then

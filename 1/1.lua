@@ -28,9 +28,21 @@ end
 
 local parent = getProtectedParent()
 local markerName = "Misg_Hub_LoadState"
+local sharedEnv
+
+pcall(function()
+    sharedEnv = getgenv()
+end)
+
+if type(sharedEnv) ~= "table" then
+    sharedEnv = _G
+end
+
+local stateKey = "__MISG_HUB_LOAD_STATE"
+local existingState = sharedEnv[stateKey]
 local existingMarker = parent:FindFirstChild(markerName)
 
-if existingMarker then
+if existingState == "LOADING" or existingState == "LOADED" or existingMarker then
     local noticeGui = create("ScreenGui", {
         Name = "Misg_Hub_DuplicateNotice",
         IgnoreGuiInset = true,
@@ -49,10 +61,10 @@ if existingMarker then
 
     create("TextLabel", {
         Position = UDim2.fromOffset(14, 14),
-        Size = UDim2.new(1, -28, 0, 56),
+        Size = UDim2.new(1, -28, 0, 72),
         BackgroundTransparency = 1,
-        Text = existingMarker.Value == "LOADED" and "[VALID] MISG Hub is already loaded. Duplicate launch cancelled." or "[WARNING] MISG Hub is already starting. Duplicate launch cancelled.",
-        TextColor3 = existingMarker.Value == "LOADED" and Color3.fromRGB(100, 230, 130) or Color3.fromRGB(255, 210, 80),
+        Text = "[ERROR] MISG Hub is already " .. ((existingState == "LOADING" or (existingMarker and existingMarker.Value == "LOADING")) and "starting" or "loaded") .. ". Duplicate launch cancelled.",
+        TextColor3 = Color3.fromRGB(255, 75, 75),
         TextSize = 14,
         Font = Enum.Font.Code,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -65,6 +77,8 @@ if existingMarker then
     noticeGui:Destroy()
     return
 end
+
+sharedEnv[stateKey] = "LOADING"
 
 local loadMarker = create("StringValue", {
     Name = markerName,
@@ -241,8 +255,10 @@ gui:Destroy()
 
 local ok, err = pcall(loadMap)
 if ok then
+    sharedEnv[stateKey] = "LOADED"
     loadMarker.Value = "LOADED"
 else
+    sharedEnv[stateKey] = nil
     loadMarker:Destroy()
     warn("MISG Loader Error: " .. tostring(err))
 end

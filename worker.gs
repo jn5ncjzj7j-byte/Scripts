@@ -36,7 +36,7 @@ function ensureSheet(spreadsheet, name, headers) {
       }
     });
   }
-  sheet.setFrozenRows(1);
+  if (sheet.getFrozenRows() !== 1) sheet.setFrozenRows(1);
   return sheet;
 }
 
@@ -72,11 +72,10 @@ function buyKey(body) {
   if (!plan) return output({ ok: false, error: "Unknown plan." });
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
+    lock.waitLock(2000);
     const sheet = getKeySheet();
     const headers = getHeaders(sheet);
-    let key = createKey();
-    while (findRow(sheet, headers.Key, key)) key = createKey();
+    const key = createKey();
     const row = new Array(sheet.getLastColumn()).fill("");
     row[headers.Key - 1] = key;
     row[headers.Status - 1] = "ACTIVE";
@@ -205,17 +204,18 @@ function loginUser(body) {
   const username = String(body.username || "").trim();
   const password = String(body.password || "");
   if (!username || !password) return output({ ok: false, error: "Enter your username and password." });
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000);
     const sheet = getUsersSheet();
     const headers = getUserHeaders(sheet);
     const rowNumber = findUsernameRow(sheet, headers.Username, username);
     if (!rowNumber) return output({ ok: false, error: "Incorrect username or password." });
     const row = sheet.getRange(rowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
     if (String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return output({ ok: false, error: "This account is disabled." });
-    const valid = hashPassword(password, String(row[headers.Salt - 1] || "")) === String(row[headers["Password Hash"] - 1] || "");
+    const salt = String(row[headers.Salt - 1] || "");
+    const storedHash = String(row[headers["Password Hash"] - 1] || "");
+    const valid = storedHash.startsWith("v2$") ? hashPasswordV2(password, salt) === storedHash : hashPasswordLegacy(password, salt) === storedHash;
     if (!valid) return output({ ok: false, error: "Incorrect username or password." });
+    if (!storedHash.startsWith("v2$")) sheet.getRange(rowNumber, headers["Password Hash"]).setValue(hashPasswordV2(password, salt));
     const token = Utilities.getUuid() + Utilities.getUuid();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     sheet.getRange(rowNumber, headers["Session Token"]).setValue(token);
@@ -223,8 +223,6 @@ function loginUser(body) {
     return output({ ok: true, message: "Login successful.", username: String(row[headers.Username - 1]), sessionToken: token, sessionExpiresAt: expiresAt.toISOString() });
   } catch (error) {
     return output({ ok: false, error: error.message || "Login failed." });
-  } finally {
-    lock.releaseLock();
   }
 }
 
@@ -242,16 +240,15 @@ function getSessionAccount(token) {
   const sheet = getUsersSheet();
   const headers = getUserHeaders(sheet);
   if (sheet.getLastRow() < 2) return null;
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
-  const now = Date.now();
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    if (String(row[headers["Session Token"] - 1] || "") !== value) continue;
-    const expiry = new Date(row[headers["Session Expires At"] - 1]).getTime();
-    if (!expiry || now >= expiry || String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return null;
-    return { username: String(row[headers.Username - 1]) };
-  }
-  return null;
+  const tokenCell = sheet.getRange(2, headers["Session Token"], sheet.getLastRow() - 1, 1)
+    .createTextFinder(value)
+    .matchEntireCell(true)
+    .findNext();
+  if (!tokenCell) return null;
+  const row = sheet.getRange(tokenCell.getRow(), 1, 1, sheet.getLastColumn()).getValues()[0];
+  const expiry = new Date(row[headers["Session Expires At"] - 1]).getTime();
+  if (!expiry || Date.now() >= expiry || String(row[headers.Status - 1] || "").toUpperCase() !== "ACTIVE") return null;
+  return { username: String(row[headers.Username - 1]) };
 }
 
 function logoutUser(body) {
@@ -333,13 +330,21 @@ function getUserHeaders(sheet) {
   return map;
 }
 
-function hashPassword(password, salt) {
+function hashPasswordLegacy(password, salt) {
   let value = salt + password;
   for (let i = 0; i < 12000; i++) {
     const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8);
     value = digest.map(byte => ("0" + ((byte + 256) % 256).toString(16)).slice(-2)).join("");
   }
   return value;
+}
+
+function hashPasswordV2(password, salt) {
+  let value = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + password, Utilities.Charset.UTF_8);
+  for (let i = 0; i < 12000; i++) {
+    value = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value);
+  }
+  return "v2$" + value.map(byte => ("0" + ((byte + 256) % 256).toString(16)).slice(-2)).join("");
 }
 
 function getKeySheet() {

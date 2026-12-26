@@ -9,7 +9,7 @@ getgenv().Key = "MISG-XXXX-XXXX-XXXX"
 loadstring(game:HttpGet("https://cdn.jsdelivr.net/gh/jn5ncjzj7j-byte/Scripts@main/MISG-Loader.lua"))()
 ```
 
-The loader checks the key before loading the hub. The old direct `MisgHub.lua` URL remains available and does not perform key validation.
+The loader checks the key before loading the hub. The `MisgHub.lua` entry point also routes through key validation.
 
 [ MISG Key Store ](store/index.html)
 

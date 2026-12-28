@@ -7,6 +7,13 @@ local CONFIG = {
     MaximumLoadingDuration = 15,
 }
 
+local SUPPORTED_MAPS = {
+    [14419907512] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/ZG.lua",
+    [4655652068] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/NT.lua",
+    [16389395869] = "https://raw.githubusercontent.com/xxqLgnd/Utilities/main/DustyTrip",
+    [537413528] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/babft.lua",
+}
+
 local function create(className, props, children)
     local inst = Instance.new(className)
     for key, value in pairs(props or {}) do
@@ -242,14 +249,7 @@ local function loadMap()
         game.Loaded:Wait()
     end
 
-    local supportedMaps = {
-        [14419907512] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/ZG.lua",
-        [4655652068] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/NT.lua",
-        [16389395869] = "https://raw.githubusercontent.com/xxqLgnd/Utilities/main/DustyTrip",
-        [537413528] = "https://raw.githubusercontent.com/jn5ncjzj7j-byte/Scripts/refs/heads/main/main/babft.lua",
-    }
-
-    local targetScriptUrl = supportedMaps[game.PlaceId]
+    local targetScriptUrl = SUPPORTED_MAPS[game.PlaceId]
     if not targetScriptUrl then
         error("Game PlaceId (" .. tostring(game.PlaceId) .. ") is not supported in Map Manager.", 0)
     end
@@ -266,6 +266,149 @@ local function loadMap()
 
     fn()
 end
+local function showUnsupportedScreen()
+    terminal.Visible = false
+    progress.Visible = false
+
+    local panel = create("Frame", {
+        Name = "UnsupportedPanel",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.new(1, -32, 0, 270),
+        BackgroundColor3 = Color3.fromRGB(18, 18, 23),
+        BorderSizePixel = 0,
+        ZIndex = 3,
+        Parent = blackScreen,
+    })
+    create("UICorner", {
+        CornerRadius = UDim.new(0, 12),
+        Parent = panel,
+    })
+    create("UIStroke", {
+        Color = Color3.fromRGB(65, 65, 78),
+        Transparency = 0.25,
+        Thickness = 1,
+        Parent = panel,
+    })
+    create("TextLabel", {
+        Position = UDim2.new(0, 18, 0, 22),
+        Size = UDim2.new(1, -36, 0, 36),
+        BackgroundTransparency = 1,
+        Text = "GAME NOT SUPPORTED",
+        TextColor3 = Color3.fromRGB(255, 85, 85),
+        TextSize = 23,
+        Font = Enum.Font.GothamBold,
+        TextWrapped = true,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    create("TextLabel", {
+        Position = UDim2.new(0, 18, 0, 68),
+        Size = UDim2.new(1, -36, 0, 52),
+        BackgroundTransparency = 1,
+        Text = "MISG Hub does not support this game yet. Join our Discord for updates and support.",
+        TextColor3 = Color3.fromRGB(220, 220, 225),
+        TextSize = 14,
+        Font = Enum.Font.Gotham,
+        TextWrapped = true,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    create("TextLabel", {
+        Position = UDim2.new(0, 18, 0, 124),
+        Size = UDim2.new(1, -36, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "Place ID: " .. tostring(game.PlaceId),
+        TextColor3 = Color3.fromRGB(155, 155, 170),
+        TextSize = 12,
+        Font = Enum.Font.Code,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    local invite = create("TextLabel", {
+        Position = UDim2.new(0, 18, 0, 150),
+        Size = UDim2.new(1, -36, 0, 22),
+        BackgroundTransparency = 1,
+        Text = CONFIG.DiscordLink,
+        TextColor3 = Color3.fromRGB(125, 170, 255),
+        TextSize = 13,
+        Font = Enum.Font.Gotham,
+        TextWrapped = true,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    local status = create("TextLabel", {
+        Position = UDim2.new(0, 18, 1, -43),
+        Size = UDim2.new(1, -36, 0, 20),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = Color3.fromRGB(100, 230, 130),
+        TextSize = 12,
+        Font = Enum.Font.Gotham,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    local copyButton = create("TextButton", {
+        Position = UDim2.new(0, 18, 1, -78),
+        Size = UDim2.new(0.5, -24, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(65, 105, 190),
+        BorderSizePixel = 0,
+        Text = "COPY DISCORD LINK",
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    create("UICorner", {
+        CornerRadius = UDim.new(0, 7),
+        Parent = copyButton,
+    })
+    copyButton.Activated:Connect(function()
+        local copied = false
+        if type(setclipboard) == "function" then
+            copied = pcall(setclipboard, CONFIG.DiscordLink)
+        elseif type(toclipboard) == "function" then
+            copied = pcall(toclipboard, CONFIG.DiscordLink)
+        end
+        status.Text = copied and "Discord link copied." or "Copy is unavailable. Use the link shown above."
+        status.TextColor3 = copied and Color3.fromRGB(100, 230, 130) or Color3.fromRGB(255, 210, 80)
+    end)
+    local closeButton = create("TextButton", {
+        Position = UDim2.new(0.5, 6, 1, -78),
+        Size = UDim2.new(0.5, -24, 0, 34),
+        BackgroundColor3 = Color3.fromRGB(48, 48, 58),
+        BorderSizePixel = 0,
+        Text = "CLOSE",
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        ZIndex = 4,
+        Parent = panel,
+    })
+    create("UICorner", {
+        CornerRadius = UDim.new(0, 7),
+        Parent = closeButton,
+    })
+    closeButton.Activated:Connect(function()
+        gui:Destroy()
+        for _, container in ipairs(stateContainers) do
+            pcall(function()
+                container[stateKey] = nil
+            end)
+        end
+        pcall(function()
+            loadMarker:Destroy()
+        end)
+    end)
+end
+
+if not SUPPORTED_MAPS[game.PlaceId] then
+    showUnsupportedScreen()
+    return
+end
+
 local function getKeyValue()
     local key = ""
     pcall(function()
